@@ -62,7 +62,7 @@ describe("SEO Local, Schema.org JSON-LD & Sitemap Suite (Etapa 5)", () => {
       );
 
       // Alternates & Canonical
-      expect(metadata.alternates?.canonical).toBe("https://padel-central.turnos.com");
+      expect(metadata.alternates?.canonical).toBe("https://padel-central.turnosflow.com");
 
       // Open Graph
       expect(metadata.openGraph?.title).toBe(
@@ -92,7 +92,7 @@ describe("SEO Local, Schema.org JSON-LD & Sitemap Suite (Etapa 5)", () => {
         template: "%s | club-demo",
       });
       expect(metadata.description).toContain("Reserva tu turno de deportes online");
-      expect(metadata.alternates?.canonical).toBe("https://club-demo.turnos.com");
+      expect(metadata.alternates?.canonical).toBe("https://club-demo.turnosflow.com");
     });
   });
 
@@ -103,7 +103,7 @@ describe("SEO Local, Schema.org JSON-LD & Sitemap Suite (Etapa 5)", () => {
       expect(schema["@context"]).toBe("https://schema.org");
       expect(schema["@type"]).toBe("SportsClub");
       expect(schema.name).toBe("Pádel Central Luján");
-      expect(schema.url).toBe("https://padel-central.turnos.com");
+      expect(schema.url).toBe("https://padel-central.turnosflow.com");
       expect(schema.telephone).toBe("+54 9 11 9876-5432");
 
       // PostalAddress
@@ -168,7 +168,7 @@ describe("SEO Local, Schema.org JSON-LD & Sitemap Suite (Etapa 5)", () => {
       expect(breadcrumb.itemListElement[1].name).toBe("Páginas");
       expect(breadcrumb.itemListElement[2].name).toBe("Reglamento y Condiciones");
       expect(breadcrumb.itemListElement[2].item).toBe(
-        "https://padel-central.turnos.com/paginas/reglamento"
+        "https://padel-central.turnosflow.com/paginas/reglamento"
       );
     });
   });
@@ -228,7 +228,7 @@ describe("SEO Local, Schema.org JSON-LD & Sitemap Suite (Etapa 5)", () => {
       const xml = await response.text();
 
       expect(xml).toContain("<loc>https://turnos.com/</loc>");
-      expect(xml).toContain("<loc>https://turnos.com/portal</loc>");
+      expect(xml).not.toContain("<loc>https://turnos.com/portal</loc>");
       expect(xml).toContain("<loc>https://turnos.com/jugar</loc>");
       expect(xml).toContain("<loc>https://turnos.com/registro-club</loc>");
       expect(xml).toContain("<loc>https://turnos.com/planes</loc>");
