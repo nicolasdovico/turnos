@@ -4238,3 +4238,26 @@ Tarea: Solución de Jerarquía de Planes en Módulos del Panel & Sección de Con
   3. Documentación y Roadmap:
      * Creación de `docs/modulos_pendientes_roadmap.md` con el detalle técnico de los módulos faltantes (Torneos, Split Payment, Domótica IoT, Grilla Elástica, Gateways descentralizados, WhatsApp Multi-sesión y Módulo de Academia/Profesores).
 ==============================================================================================================================
+
+
+Fecha: 2026-11-30
+Tarea: Corrección de Indexación, URLs Canónicas y Exclusiones de Robots (Google Search Console)
+- Contexto y Problemas Reportados por Search Console:
+  * URLs de API (`https://api.turnosflow.com/`) detectadas sin canónica ni directivas de bloqueo.
+  * Páginas privadas de autenticación con parámetros de retorno (`/login?returnTo=...`, `/registro?returnTo=...`) indexadas sin directiva noindex.
+  * Rutas internas de Next.js (`https://turnosflow.com/tenants/padelpro`) rastreadas en lugar de sus subdominios oficiales (`https://padelpro.turnosflow.com/`).
+  * Dominio canónico de clubes en tenantSeo.ts apuntaba a dominio legacy `turnos.com` en lugar de `turnosflow.com`.
+  * Duplicidad en sitemap entre `/` y `/portal`.
+- Solución Implementada:
+  1. Backend (Laravel 11):
+     * En `backend/public/robots.txt`: bloqueo total para robots de búsqueda (`Disallow: /`).
+     * En `backend/app/Http/Middleware/NoIndexApiMiddleware.php`: inyección global de cabecera HTTP `X-Robots-Tag: noindex, nofollow` en todas las rutas de la API.
+     * En `backend/bootstrap/app.php`: registro del middleware en el pipeline global de API.
+     * En `backend/routes/web.php`: adición de `X-Robots-Tag: noindex, nofollow` en la ruta raíz.
+  2. Frontend (Next.js 14):
+     * En `frontend/app/login/layout.tsx`, `frontend/app/registro/layout.tsx`, `frontend/app/recuperar-password/layout.tsx` y `frontend/app/verificar-email/layout.tsx`: layouts con metadatos explícitos `robots: { index: false, follow: false }`.
+     * En `frontend/app/robots.txt/route.ts`: directivas `Disallow` añadidas para `/login`, `/registro`, `/recuperar-password`, `/verificar-email` y `/tenants/`.
+     * En `frontend/app/sitemap.xml/route.ts`: remoción de `/portal` para evitar canónicas duplicadas con `/`.
+     * En `frontend/middleware.ts`: redirección permanente 301 desde `/tenants/[subdominio]` al subdominio canónico del club (`[subdominio].turnosflow.com`), y redirección 301 de `/portal` a `/`.
+     * En `frontend/lib/tenantSeo.ts`: dinamización de URLs canónicas y schemas de clubes a `https://${subdomain}.${rootDomain}` (`turnosflow.com`).
+==============================================================================================================================

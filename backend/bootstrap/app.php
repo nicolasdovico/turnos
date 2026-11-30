@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->api(prepend: [
             \App\Http\Middleware\TenantContextMiddleware::class,
+            \App\Http\Middleware\NoIndexApiMiddleware::class,
         ]);
 
         $middleware->alias([

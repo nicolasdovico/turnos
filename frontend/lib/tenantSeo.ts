@@ -89,7 +89,10 @@ export function buildTenantMetadata(subdomain: string, clubData: ClubBrandingRes
     eslogan ||
     `Reserva tu turno de ${deporte} online en ${clubName}${ciudad}. Consulta disponibilidad en vivo y asegura tu cancha al instante.`;
 
-  const baseUrl = `https://${subdomain}.turnos.com`;
+  const rootDomain = process.env.NEXT_PUBLIC_BASE_URL
+    ? new URL(process.env.NEXT_PUBLIC_BASE_URL).host
+    : "turnosflow.com";
+  const baseUrl = `https://${subdomain}.${rootDomain}`;
   const shareImage = clubData?.branding?.portada_url || clubData?.branding?.logo_url || "/icons/icon-512x512.png";
 
   return {
@@ -153,7 +156,10 @@ export function buildTenantMetadata(subdomain: string, clubData: ClubBrandingRes
 export function buildSportsClubSchema(subdomain: string, clubData: ClubBrandingResponse | null) {
   const clubName = clubData?.nombre || subdomain;
   const deporte = clubData?.deporte_principal || "deportes";
-  const baseUrl = `https://${subdomain}.turnos.com`;
+  const rootDomain = process.env.NEXT_PUBLIC_BASE_URL
+    ? new URL(process.env.NEXT_PUBLIC_BASE_URL).host
+    : "turnosflow.com";
+  const baseUrl = `https://${subdomain}.${rootDomain}`;
   const logo = clubData?.branding?.logo_url;
   const image = clubData?.branding?.portada_url || logo;
 
@@ -261,7 +267,10 @@ export function buildBreadcrumbSchema(
   pagina: { titulo: string; slug: string },
   clubName: string
 ) {
-  const baseUrl = `https://${subdomain}.turnos.com`;
+  const rootDomain = process.env.NEXT_PUBLIC_BASE_URL
+    ? new URL(process.env.NEXT_PUBLIC_BASE_URL).host
+    : "turnosflow.com";
+  const baseUrl = `https://${subdomain}.${rootDomain}`;
 
   return {
     "@context": "https://schema.org",

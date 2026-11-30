@@ -128,7 +128,6 @@ export async function GET(request: NextRequest) {
   // 2. Main SaaS platform sitemap
   const mainRoutes = [
     { path: "/", priority: "1.0", changefreq: "daily" },
-    { path: "/portal", priority: "0.9", changefreq: "daily" },
     { path: "/padel", priority: "0.9", changefreq: "weekly" },
     { path: "/futbol", priority: "0.9", changefreq: "weekly" },
     { path: "/tenis", priority: "0.9", changefreq: "weekly" },

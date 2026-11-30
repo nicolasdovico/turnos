@@ -10,6 +10,11 @@ Allow: /
 Disallow: /panel/
 Disallow: /admin/
 Disallow: /api/
+Disallow: /login
+Disallow: /registro
+Disallow: /recuperar-password
+Disallow: /verificar-email
+Disallow: /tenants/
 
 Sitemap: ${protocol}://${host}/sitemap.xml
 `;

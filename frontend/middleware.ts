@@ -41,11 +41,29 @@ export function middleware(req: NextRequest) {
 
   // 1. If on main domain
   if (isMainDomain) {
+    // If accessing tenant path directly on main domain (e.g. turnosflow.com/tenants/padelpro),
+    // redirect 301 to official tenant subdomain (e.g. padelpro.turnosflow.com/)
+    if (pathname.startsWith("/tenants/")) {
+      const parts = pathname.split("/").filter(Boolean); // ['tenants', 'subdomain', ...]
+      if (parts.length >= 2) {
+        const tenantSlug = parts[1];
+        const restPath = parts.slice(2).join("/");
+        const targetSubdomainHost = `${tenantSlug}.${cleanHostname}${port}`;
+        const newUrl = `${url.protocol}//${targetSubdomainHost}/${restPath}${url.search}`;
+        return NextResponse.redirect(new URL(newUrl), 301);
+      }
+    }
+
+    // If accessing /portal directly on main domain, redirect 301 to root "/"
+    if (pathname === "/portal") {
+      return NextResponse.redirect(new URL(`/${url.search}`, req.url), 301);
+    }
+
     // If accessing root "/", rewrite to "/portal"
     if (pathname === "/") {
       return NextResponse.rewrite(new URL("/portal", req.url));
     }
-    // Main domain routes (/registro-club, /planes, /login, /registro, /portal, etc.) pass through directly
+    // Main domain routes (/registro-club, /planes, /login, /registro, etc.) pass through directly
     return NextResponse.next();
   }
 
