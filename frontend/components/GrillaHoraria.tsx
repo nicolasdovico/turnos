@@ -272,6 +272,7 @@ export default function GrillaHoraria({
   const [duracion, setDuracion] = useState<number>(duracionInicial || (deporte?.toLowerCase() === "padel" ? 90 : 60));
   const [isFlexible, setIsFlexible] = useState<boolean>(Boolean(permiteDuracionFlexible));
   const [antiBachesInfo, setAntiBachesInfo] = useState<AntiBachesInfo | null>(null);
+  const [grillaElasticaActiva, setGrillaElasticaActiva] = useState(false);
   const [slots, setSlots] = useState<Slot[]>(initialSlots || []);
   const [isComplejoCerrado, setIsComplejoCerrado] = useState<boolean>(false);
   const [isSuscripcionSuspendida, setIsSuscripcionSuspendida] = useState<boolean>(false);
@@ -981,6 +982,7 @@ export default function GrillaHoraria({
       if (data.optimizacion_anti_baches) {
         setAntiBachesInfo(data.optimizacion_anti_baches);
       }
+      setGrillaElasticaActiva(Boolean(data.grilla_elastica));
       if (data.porcentaje_sena !== undefined && !isNaN(Number(data.porcentaje_sena))) {
         setClubPorcentajeSena(Number(data.porcentaje_sena));
       } else if (data.data?.porcentaje_sena !== undefined && !isNaN(Number(data.data.porcentaje_sena))) {
@@ -2947,6 +2949,39 @@ export default function GrillaHoraria({
                   </span>
                 )}
               </div>
+
+              {isAdmin && !loading && !isComplejoCerrado && (grillaElasticaActiva || displaySlots.some((s) => s.disponible)) && (
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    {grillaElasticaActiva && (
+                      <span
+                        data-testid="badge-grilla-elastica"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-semibold"
+                        title="Esta cancha ofrece inicios posibles cada 30 minutos respetando la duración del turno y el algoritmo Anti-Baches."
+                      >
+                        <span>⏱️</span>
+                        <span>Grilla Elástica activa (paso 30 min)</span>
+                      </span>
+                    )}
+                  </div>
+                  {displaySlots.some((s) => s.disponible) && (
+                    <button
+                      type="button"
+                      data-testid="btn-turno-espontaneo"
+                      onClick={async () => {
+                        const firstAvailable = displaySlots.find((s) => s.disponible);
+                        if (firstAvailable) {
+                          await handleSelectSlot(firstAvailable);
+                        }
+                      }}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition-all"
+                    >
+                      <span>⚡</span>
+                      <span>Turno Ahora / Espontáneo</span>
+                    </button>
+                  )}
+                </div>
+              )}
 
               {loading ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">

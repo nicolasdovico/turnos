@@ -134,8 +134,8 @@ class DisponibilidadService
         $horariosProtegidos = [];
         $currentSlotStart = $horaApertura->copy();
 
-        // Step size: if flexible, step by 30 min (for 90 min) or 60 min; if fixed, step by exact duration
-        $stepMinutos = $cancha->permite_duracion_flexible ? 30 : $duracionMinutos;
+        // Step size: if flexible or elastic grid enabled, step by 30 min; otherwise step by exact duration
+        $stepMinutos = ($cancha->permite_duracion_flexible || $cancha->grilla_elastica) ? 30 : $duracionMinutos;
         $antiBachesActivo = $cancha->anti_baches_activo ?? true;
 
         while ($currentSlotStart->copy()->addMinutes($duracionMinutos)->lessThanOrEqualTo($horaCierre)) {
@@ -258,11 +258,11 @@ class DisponibilidadService
                     }
                     $gapBeforeMinutos = (int) (($startTs - $anteriorTurnoFinTs) / 60);
 
-                    if ($gapAfterMinutos > 0 && $gapAfterMinutos < 60) {
+                    if ($gapAfterMinutos > 0 && $gapAfterMinutos < $duracionMinutos) {
                         $dejaBache = true;
                         $horaProxima = Carbon::createFromTimestamp($proximoTurnoTs, $timezone)->format('H:i');
                         $motivoBache = "Dejaría un hueco muerto de {$gapAfterMinutos} min ({$horaFinFormatted} a {$horaProxima})";
-                    } elseif ($gapBeforeMinutos > 0 && $gapBeforeMinutos < 60) {
+                    } elseif ($gapBeforeMinutos > 0 && $gapBeforeMinutos < $duracionMinutos) {
                         $dejaBache = true;
                         $horaAnterior = Carbon::createFromTimestamp($anteriorTurnoFinTs, $timezone)->format('H:i');
                         $motivoBache = "Dejaría un hueco muerto de {$gapBeforeMinutos} min ({$horaAnterior} a {$horaInicioFormatted})";

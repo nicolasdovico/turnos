@@ -117,6 +117,7 @@ interface CanchaItem {
   duracion_minutos?: number;
   permite_duracion_flexible?: boolean;
   anti_baches_activo?: boolean;
+  grilla_elastica?: boolean;
   duraciones_permitidas?: number[];
   precio_90_min?: string | number | null;
   precio_120_min?: string | number | null;
@@ -606,6 +607,7 @@ export default function ClubAdminPanel() {
   const [canchaDuracionMinutos, setCanchaDuracionMinutos] = useState(60);
   const [canchaPermiteDuracionFlexible, setCanchaPermiteDuracionFlexible] = useState(false);
   const [canchaAntiBachesActivo, setCanchaAntiBachesActivo] = useState(true);
+  const [canchaGrillaElastica, setCanchaGrillaElastica] = useState(false);
   const [canchaPrecio90Min, setCanchaPrecio90Min] = useState("");
   const [canchaPrecio120Min, setCanchaPrecio120Min] = useState("");
   const [canchaEstado, setCanchaEstado] = useState("activo");
@@ -901,6 +903,7 @@ export default function ClubAdminPanel() {
     setCanchaDuracionMinutos(c.duracion_minutos || sp?.duracionDefault || (dep === "padel" ? 90 : 60));
     setCanchaPermiteDuracionFlexible(Boolean(c.permite_duracion_flexible));
     setCanchaAntiBachesActivo(c.anti_baches_activo !== undefined ? Boolean(c.anti_baches_activo) : true);
+    setCanchaGrillaElastica(Boolean(c.grilla_elastica));
     setCanchaPrecio90Min(c.precio_90_min ? String(c.precio_90_min) : "");
     setCanchaPrecio120Min(c.precio_120_min ? String(c.precio_120_min) : "");
     setCanchaTechada(Boolean(c.techada));
@@ -2238,6 +2241,7 @@ export default function ClubAdminPanel() {
       duracion_minutos: Number(canchaDuracionMinutos) || 60,
       permite_duracion_flexible: canchaPermiteDuracionFlexible,
       anti_baches_activo: canchaAntiBachesActivo,
+      grilla_elastica: canchaGrillaElastica,
       duraciones_permitidas: [60, 90, 120],
       precio_90_min: canchaPrecio90Min ? parseFloat(canchaPrecio90Min) : null,
       precio_120_min: canchaPrecio120Min ? parseFloat(canchaPrecio120Min) : null,
@@ -2341,6 +2345,7 @@ export default function ClubAdminPanel() {
       duracion_minutos: Number(canchaDuracionMinutos) || 60,
       permite_duracion_flexible: canchaPermiteDuracionFlexible,
       anti_baches_activo: canchaAntiBachesActivo,
+      grilla_elastica: canchaGrillaElastica,
       duraciones_permitidas: [60, 90, 120],
       precio_90_min: canchaPrecio90Min ? parseFloat(canchaPrecio90Min) : null,
       precio_120_min: canchaPrecio120Min ? parseFloat(canchaPrecio120Min) : null,
@@ -3394,6 +3399,22 @@ export default function ClubAdminPanel() {
                           </div>
                         </div>
                       )}
+                      <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+                        <div className="text-xs">
+                          <div className="font-bold text-white flex items-center gap-1.5">
+                            <span>⏱️</span> Grilla Elástica (Paso de 30 min)
+                          </div>
+                          <div className="text-slate-400 text-[11px]">
+                            Permite ofrecer inicios intermedios cada 30 min cuando la cancha está libre, respetando el algoritmo Anti-Baches.
+                          </div>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={canchaGrillaElastica}
+                          onChange={(e) => setCanchaGrillaElastica(e.target.checked)}
+                          className="h-4 w-4 rounded bg-slate-950 border-slate-700 text-emerald-500 focus:ring-0"
+                        />
+                      </div>
                     </div>
 
                     {/* SECCIÓN 4: EQUIPAMIENTO & SERVICIOS */}

@@ -64,6 +64,7 @@ class DisponibilidadController extends Controller
             'duracion_minutos' => $duracion ?: ($cancha->duracion_minutos ?: 60),
             'permite_duracion_flexible' => (bool) $cancha->permite_duracion_flexible,
             'anti_baches_activo' => (bool) ($cancha->anti_baches_activo ?? true),
+            'grilla_elastica' => (bool) ($cancha->grilla_elastica ?? false),
             'duraciones_permitidas' => $cancha->duraciones_permitidas ?: [60, 90, 120],
             'precio_base' => (float) $cancha->precio_base,
             'precio_con_luz' => $cancha->precio_con_luz ? (float) $cancha->precio_con_luz : null,

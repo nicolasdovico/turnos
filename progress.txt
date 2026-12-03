@@ -4261,3 +4261,21 @@ Tarea: Corrección de Indexación, URLs Canónicas y Exclusiones de Robots (Goog
      * En `frontend/middleware.ts`: redirección permanente 301 desde `/tenants/[subdominio]` al subdominio canónico del club (`[subdominio].turnosflow.com`), y redirección 301 de `/portal` a `/`.
      * En `frontend/lib/tenantSeo.ts`: dinamización de URLs canónicas y schemas de clubes a `https://${subdomain}.${rootDomain}` (`turnosflow.com`).
 ==============================================================================================================================
+
+
+Fecha: 2026-12-03
+Tarea: Implementación de Grilla Elástica (Paso 30 min + Anti-Baches) & Turno Espontáneo en Mostrador
+- Planificado en: `docs/plan_grilla_elastica_y_turnos_espontaneos.md`
+- Cambios Implementados:
+  1. Backend (Laravel 11):
+     * Migración `2026_12_03_000001_add_grilla_elastica_to_canchas_table.php` agregando `grilla_elastica` (boolean, default false) a `canchas`.
+     * `Cancha.php`: agregado `grilla_elastica` a `$fillable` y `casts()`.
+     * `ClubDashboardController.php` y `DisponibilidadController.php`: soporte de validación, guardado y exposición de `grilla_elastica`.
+     * `DisponibilidadService.php`: paso granular de 30 min cuando `grilla_elastica` está activo y umbral Anti-Baches dinámico respecto a `$duracionMinutos` de la cancha.
+     * `tests/Feature/GrillaElasticaTest.php`: suite de pruebas unitarias/integración agregada.
+  2. Frontend (Next.js 14):
+     * `frontend/app/tenants/[subdomain]/panel/page.tsx`: toggle `⏱️ Grilla Elástica (Paso de 30 min)` en el formulario de alta/edición de canchas.
+     * `frontend/components/GrillaHoraria.tsx`: botón de acción rápida `⚡ Turno Ahora / Espontáneo` en la grilla del mostrador (`isAdmin`) que toma el próximo turno disponible sin interrumpir al operador con timers automáticos.
+- Verificación:
+  * Frontend: 22/22 archivos de prueba, 183/183 tests en verde en Vitest.
+==============================================================================================================================
