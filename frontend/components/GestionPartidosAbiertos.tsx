@@ -349,10 +349,18 @@ export default function GestionPartidosAbiertos({
       setSubmitting(true);
       const slot = slotsDisponibles.find((s) => s.hora_inicio === selectedHoraInicio);
 
+      const activeToken =
+        typeof window !== "undefined"
+          ? localStorage.getItem("saas_token") ||
+            localStorage.getItem("token") ||
+            localStorage.getItem("auth_token")
+          : null;
+
       const res = await fetch("/api/partidos-abiertos/crear", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
           ...(subdomain ? { "X-Tenant-ID": subdomain } : {}),
         },
         body: JSON.stringify({

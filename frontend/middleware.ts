@@ -42,8 +42,9 @@ export function middleware(req: NextRequest) {
   // 1. If on main domain
   if (isMainDomain) {
     // If accessing tenant path directly on main domain (e.g. turnosflow.com/tenants/padelpro),
-    // redirect 301 to official tenant subdomain (e.g. padelpro.turnosflow.com/)
-    if (pathname.startsWith("/tenants/")) {
+    // redirect 301 to official tenant subdomain (e.g. padelpro.turnosflow.com/).
+    // Skip redirect for raw IP addresses (LAN/mobile testing) so /tenants/{slug} works directly.
+    if (!isIpAddress && pathname.startsWith("/tenants/")) {
       const parts = pathname.split("/").filter(Boolean); // ['tenants', 'subdomain', ...]
       if (parts.length >= 2) {
         const tenantSlug = parts[1];
@@ -98,6 +99,8 @@ export function middleware(req: NextRequest) {
     tenantIdentifier = cleanHostname.replace(".turnosflow.com", "");
   } else if (cleanHostname.endsWith(".turnos.com")) {
     tenantIdentifier = cleanHostname.replace(".turnos.com", "");
+  } else if (/\.(\d{1,3}\.){3}\d{1,3}\.(nip|sslip)\.io$/.test(cleanHostname)) {
+    tenantIdentifier = cleanHostname.replace(/\.(\d{1,3}\.){3}\d{1,3}\.(nip|sslip)\.io$/, "");
   }
 
   // Special player marketplace subdomain (jugar.turnos.com or jugar.localhost)
