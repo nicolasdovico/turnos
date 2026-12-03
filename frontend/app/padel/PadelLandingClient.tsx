@@ -70,8 +70,8 @@ export default function PadelLandingClient() {
   const padelFeatures = [
     {
       icon: <Calendar className="w-5 h-5 text-emerald-400" />,
-      title: "Grilla Horaria Inteligente",
-      desc: "Turnos adaptados al ritmo exacto de tus canchas con protección contra sobreturnos simultáneos y visualización inmediata del estado de ocupación."
+      title: "Grilla Horaria Inteligente & Elástica",
+      desc: "Turnos adaptados al ritmo exacto de tus canchas, con Grilla Elástica opcional (paso de 30 min + Anti-Baches) para recuperar horas muertas y protección contra sobreturnos simultáneos."
     },
     {
       icon: <Wallet className="w-5 h-5 text-emerald-400" />,

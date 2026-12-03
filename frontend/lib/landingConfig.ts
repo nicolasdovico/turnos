@@ -71,6 +71,7 @@ export const LANDING_CONFIG = {
         "Tus clientes ven la disponibilidad en vivo desde su celular o computadora. Al seleccionar un horario, el sistema lo bloquea atómicamente para evitar que dos personas reserven la misma cancha.",
       highlights: [
         "Bloqueo atómico temporal de 10 minutos",
+        "Grilla Elástica (paso 30 min) & Anti-Baches para recuperar horas muertas",
         "Visualización optimizada para celulares",
         "Diferenciación por tipo de deporte y superficie",
       ],
@@ -208,9 +209,9 @@ export const LANDING_CONFIG = {
       id: "turnos-abiertos",
       title: "Partidos Abiertos & Matchmaking",
       category: "innovacion",
-      badge: "En Desarrollo",
-      status: "coming_soon",
-      iconName: "Flame",
+      badge: "Operativo",
+      status: "available",
+      iconName: "Users",
       shortDesc: "Conectá jugadores faltantes con Split Payment (pago fraccionado).",
       fullDesc:
         "Los jugadores pueden abrir un turno incompleto y buscar compañeros o rivales de su misma categoría. Cada uno paga su porcentaje correspondiente (25% en pádel) directamente desde su celular.",

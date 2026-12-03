@@ -13,7 +13,7 @@
 | **🏆 Gestor de Torneos & Fixtures** | Oro | Backend 100% listo en Laravel | Pantalla interactiva en Panel (`GestionTorneos.tsx`), llaves de playoffs (bracket), inscripción de equipos y tabla pública |
 | **💳 Turnos Abiertos & Split Payment** | Plata | ✅ Producción (100% Completo) | Pantalla en Panel (`GestionPartidosAbiertos.tsx`), checkout público (`/split-pagos/[token]`), sección web comunitaria y links WhatsApp |
 | **💡 Automatización de Luces IoT & Domótica** | Oro | Backend 100% listo en Laravel | Pantalla en Panel (`GestionDomotica.tsx`), vinculación de relés a canchas, tiempos de gracia y botonera manual de encendido |
-| **⏱️ Grilla Elástica & Turnos Espontáneos** | Todos | Especificado en `docs/` | Algoritmo anti-baches con granularidad a 30 min en `DisponibilidadService` y botón de "Turno Ahora / En el Acto" en mostrador |
+| **⏱️ Grilla Elástica & Turnos Espontáneos** | Todos | ✅ Producción (100% Completo) | Algoritmo anti-baches con granularidad a 30 min en `DisponibilidadService`, toggle por cancha, badge en panel y botón `⚡ Turno Ahora / Espontáneo` |
 | **💰 Pasarelas de Cobro Descentralizadas (B2C)** | Todos | En Roadmap | Pantalla de configuración para que cada club ingrese sus propias API keys de Mercado Pago, Stripe y CBU/Alias bancario directo |
 | **📱 Instancia Propia de WhatsApp (Multi-sesión)** | Todos | En Roadmap | Generación dinámica de instancias en Evolution API y pantalla con Código QR para que el club vincule el celular de recepción |
 | **🎓 Academia, Profesores & Clases Deportivas** | Plata / Oro | Propuesta Conceptual (A definir) | Padrón de profesores, clases individuales/grupales, gestión de alumnos, cobro de aranceles y liquidación/comisión de cancha |
@@ -62,12 +62,13 @@
 ---
 
 ### 4. ⏱️ Grilla Elástica & Turnos Espontáneos en Mostrador (Anti-Baches)
-- **Referencia:** `docs/implementar_grilla_elastica.md`
-- **Problema actual:** Bloques fijos de 90 minutos calculados desde la apertura (ej: 15:30, 17:00, 18:30, 20:00). Si a las 18:45 la cancha está vacía y llegan jugadores a jugar a las 19:00, el sistema oculta las 18:30 por ser pasado y obliga a esperar hasta las 20:00, perdiendo 1h 15m de facturación.
-- **Pendiente de desarrollo:**
-  - En `DisponibilidadService.php`: evaluar la generación de slots intermedios con granularidad de 30 minutos sin colisionar con reservas existentes.
-  - Algoritmo *Anti-Baches* (Gap Prevention): prohibir slots intermedios que dejen huecos muertos menores a la duración mínima de un turno antes de otra reserva o del horario de cierre.
-  - En el panel del club: botón de acción rápida *"Nuevo Turno Ahora / Espontáneo"* para iniciar una reserva inmediata en una cancha libre.
+- **Estado:** ✅ Completado al 100% (Backend & Frontend en Producción).
+- **Referencia:** `docs/implementar_grilla_elastica.md` y `docs/plan_grilla_elastica_y_turnos_espontaneos.md`
+- **Alcance Desarrollado:**
+  - Migración `grilla_elastica` en `canchas`, soporte en `Cancha`, `ClubDashboardController` y `DisponibilidadController`.
+  - En `DisponibilidadService.php`: generación de slots intermedios con granularidad de 30 minutos cuando `grilla_elastica` está activo, respetando la duración configurada por cancha y el algoritmo *Anti-Baches* (Gap Prevention).
+  - En el panel del club (`panel/page.tsx`): toggle *"⏱️ Grilla Elástica (Paso de 30 min)"* en el alta/edición de canchas.
+  - En `GrillaHoraria.tsx`: insignia *"⏱️ Grilla Elástica activa (paso 30 min)"* y botón de acción rápida *"⚡ Turno Ahora / Espontáneo"* en mostrador.
 
 ---
 

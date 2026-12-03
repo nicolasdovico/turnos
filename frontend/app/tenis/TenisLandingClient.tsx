@@ -73,8 +73,8 @@ export default function TenisLandingClient() {
   const tenisFeatures = [
     {
       icon: <Clock className="w-5 h-5 text-emerald-400" />,
-      title: "Duración Flexible (60, 90 y 120 min)",
-      desc: "El tenis exige flexibilidad: adaptá tus canchas para partidos singles de 1 hora, turnos dobles de 1h y media o 2 horas completas sin huecos vacíos."
+      title: "Duración Flexible y Grilla Elástica",
+      desc: "El tenis exige flexibilidad: adaptá tus canchas para partidos de 60, 90 o 120 min y activá la Grilla Elástica (paso de 30 min + Anti-Baches) para recuperar horas muertas sin huecos vacíos."
     },
     {
       icon: <Layers className="w-5 h-5 text-emerald-400" />,

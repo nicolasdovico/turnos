@@ -70,8 +70,8 @@ export default function FutbolLandingClient() {
   const futbolFeatures = [
     {
       icon: <Calendar className="w-5 h-5 text-emerald-400" />,
-      title: "Grilla para F5, F7 y F11",
-      desc: "Administrá simultáneamente canchas de césped sintético, alfombra o pasto natural, techadas y descubiertas, con control anti-solapamiento en tiempo real."
+      title: "Grilla Elástica para F5, F7 y F11",
+      desc: "Administrá simultáneamente canchas de césped sintético, alfombra o pasto natural, con Grilla Elástica opcional (paso de 30 min + Anti-Baches) para recuperar horas muertas y control anti-solapamiento en tiempo real."
     },
     {
       icon: <Wallet className="w-5 h-5 text-emerald-400" />,
