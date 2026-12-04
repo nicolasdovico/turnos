@@ -372,6 +372,7 @@ export default function GestionPartidosAbiertos({
           nivel_min: nivelMin || null,
           nivel_max: nivelMax || null,
           tipo_partido: tipoPartido,
+          desde_panel: true,
           organizador_nombre: organizadorNombre.trim() || null,
           organizador_email: organizadorEmail.trim() || null,
         }),
@@ -392,10 +393,15 @@ export default function GestionPartidosAbiertos({
     }
   };
 
-  const handleCancelarPartido = async (partidoId: number) => {
-    if (!confirm("¿Estás seguro de cancelar esta convocatoria? Se cancelarán las cuotas pendientes.")) {
-      return;
-    }
+  const handleCancelarPartido = (partidoId: number) => {
+    const target = partidos.find((p) => p.id === partidoId) || null;
+    setPartidoACancelar(target);
+  };
+
+  const confirmarCancelacionPartido = async () => {
+    if (!partidoACancelar) return;
+    const partidoId = partidoACancelar.id;
+    setCancelandoPartido(true);
 
     try {
       const res = await fetch(`/api/partidos-abiertos/${partidoId}/cancelar`, {
@@ -408,7 +414,8 @@ export default function GestionPartidosAbiertos({
       });
 
       if (res.ok) {
-        showToast("success", "Partido abierto cancelado correctamente.");
+        showToast("success", "Convocatoria cancelada, saldo acreditado en billetera y aviso enviado por WhatsApp.");
+        setPartidoACancelar(null);
         fetchPartidos();
         if (selectedPartido?.id === partidoId) {
           setSelectedPartido(null);
@@ -418,6 +425,8 @@ export default function GestionPartidosAbiertos({
       }
     } catch (err) {
       showToast("error", "Error al procesar la cancelación.");
+    } finally {
+      setCancelandoPartido(false);
     }
   };
 
@@ -492,8 +501,42 @@ export default function GestionPartidosAbiertos({
   }, [stats.transferenciasPendientesTotal, onTransferenciasCountChange]);
 
   // Filtrado
+  const [mostrarHistorial, setMostrarHistorial] = useState(false);
+  const [partidoACancelar, setPartidoACancelar] = useState<PartidoAbierto | null>(null);
+  const [cancelandoPartido, setCancelandoPartido] = useState(false);
+
+  const esPartidoVencido = (p: PartidoAbierto): boolean => {
+    if (!p.turno?.fecha) return false;
+    const hora = p.turno.hora_inicio ? p.turno.hora_inicio.slice(0, 5) : "23:59";
+    const fechaHora = new Date(`${p.turno.fecha}T${hora}:00`);
+    return !isNaN(fechaHora.getTime()) && fechaHora.getTime() < Date.now();
+  };
+
+  const partidosExpiradosConPagos = useMemo(() => {
+    return partidos.filter(
+      (p) =>
+        p.estado === "buscando" &&
+        esPartidoVencido(p) &&
+        (p.pagos_divididos || []).some((c) => c.estado === "pagado")
+    );
+  }, [partidos]);
+
+  const totalAReembolsarExpirados = useMemo(() => {
+    return partidosExpiradosConPagos.reduce((acc, p) => {
+      const pagado = (p.pagos_divididos || [])
+        .filter((c) => c.estado === "pagado")
+        .reduce((sum, c) => sum + Number(c.monto || 0), 0);
+      return acc + pagado;
+    }, 0);
+  }, [partidosExpiradosConPagos]);
+
   const filteredPartidos = useMemo(() => {
     return partidos.filter((p) => {
+      if (!mostrarHistorial && filtroEstado === "todos" && esPartidoVencido(p)) {
+        const tienePagosPendientesReembolso =
+          p.estado === "buscando" && (p.pagos_divididos || []).some((c) => c.estado === "pagado");
+        if (!tienePagosPendientesReembolso) return false;
+      }
       if (filtroEstado !== "todos" && p.estado !== filtroEstado) return false;
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
@@ -504,10 +547,32 @@ export default function GestionPartidosAbiertos({
       }
       return true;
     });
-  }, [partidos, filtroEstado, searchQuery]);
+  }, [partidos, filtroEstado, searchQuery, mostrarHistorial]);
 
   return (
     <div className="space-y-6">
+      {/* Alerta de Convocatorias Expiradas con Pagos Pendientes de Reembolso */}
+      {partidosExpiradosConPagos.length > 0 && (
+        <div
+          data-testid="alerta-convocatorias-expiradas"
+          className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="space-y-1">
+            <div className="text-sm font-black text-amber-300 flex items-center gap-2">
+              <span>⚠️</span>
+              <span>
+                {partidosExpiradosConPagos.length === 1
+                  ? "1 convocatoria expiró sin completar jugadores"
+                  : `${partidosExpiradosConPagos.length} convocatorias expiraron sin completar jugadores`}
+              </span>
+            </div>
+            <p className="text-xs text-amber-200/80">
+              Hay <span className="font-bold text-white">${totalAReembolsarExpirados.toLocaleString("es-AR")}</span> cobrados pendientes de reembolso. Cancelá la convocatoria desde su tarjeta para acreditar el saldo en la billetera virtual de cada jugador y avisarles por WhatsApp.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* 1. Header con Título y Botón Principal */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -635,6 +700,18 @@ export default function GestionPartidosAbiertos({
           ))}
           <button
             type="button"
+            data-testid="toggle-historial-partidos"
+            onClick={() => setMostrarHistorial((prev) => !prev)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider transition cursor-pointer border ${
+              mostrarHistorial
+                ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                : "bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200"
+            }`}
+          >
+            {mostrarHistorial ? "Ocultar historial pasado" : "Ver historial pasado"}
+          </button>
+          <button
+            type="button"
             onClick={() => fetchPartidos()}
             title="Refrescar lista"
             className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white transition cursor-pointer"
@@ -741,7 +818,7 @@ export default function GestionPartidosAbiertos({
                       <span>{turno?.fecha ? formatFechaDDMMAAAA(turno.fecha) : "Fecha no especificada"}</span>
                       <span>•</span>
                       <Clock className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                      <span>{turno ? `${turno.hora_inicio?.substring(0, 5)} hs` : "--:--"}</span>
+                      <span>{turno ? `${turno.hora_inicio?.substring(0, 5)}${turno.hora_fin ? ` a ${turno.hora_fin.substring(0, 5)}` : ""} hs` : "--:--"}</span>
                     </div>
 
                     {(partido.nivel_min || partido.nivel_max) && (
@@ -1208,6 +1285,79 @@ export default function GestionPartidosAbiertos({
           >
             ✕
           </button>
+        </div>
+      )}
+
+      {/* Modal de Confirmación de Cancelación y Reembolso */}
+      {partidoACancelar && (
+        <div
+          data-testid="modal-confirmar-cancelacion-partido"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4"
+        >
+          <div className="w-full max-w-md rounded-3xl bg-slate-900 border border-slate-700 p-6 shadow-2xl space-y-4">
+            <div className="space-y-1">
+              <h3 className="text-lg font-black text-white flex items-center gap-2">
+                <span>⚠️</span>
+                <span>Cancelar Convocatoria</span>
+              </h3>
+              <p className="text-xs text-slate-400">
+                {partidoACancelar.turno?.cancha?.nombre || "Cancha"} •{" "}
+                {partidoACancelar.turno?.fecha || ""} •{" "}
+                {partidoACancelar.turno?.hora_inicio ? partidoACancelar.turno.hora_inicio.slice(0, 5) : ""} hs
+              </p>
+            </div>
+
+            {(() => {
+              const cuotasPagadas = (partidoACancelar.pagos_divididos || []).filter((c) => c.estado === "pagado");
+              if (cuotasPagadas.length === 0) {
+                return (
+                  <p className="text-xs text-slate-300 bg-slate-800/60 p-3 rounded-xl border border-slate-700">
+                    No hay cuotas pagadas en esta convocatoria. Se cancelarán las cuotas pendientes y se liberará el turno.
+                  </p>
+                );
+              }
+              return (
+                <div className="space-y-2">
+                  <p className="text-xs text-amber-300 font-semibold">
+                    Se acreditará el saldo en la billetera virtual y se enviará aviso por WhatsApp a:
+                  </p>
+                  <div className="max-h-40 overflow-y-auto space-y-1.5 bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+                    {cuotasPagadas.map((c) => (
+                      <div key={c.id} className="flex items-center justify-between text-xs">
+                        <span className="text-slate-200 font-medium">
+                          {c.jugador_nombre ||
+                            (c as any).user?.name ||
+                            (c.cuota_numero === 1 ? partidoACancelar.organizador?.name : null) ||
+                            `Jugador #${c.cuota_numero}`}
+                        </span>
+                        <span className="text-emerald-400 font-bold">${Number(c.monto).toLocaleString("es-AR")}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setPartidoACancelar(null)}
+                disabled={cancelandoPartido}
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition"
+              >
+                Volver
+              </button>
+              <button
+                type="button"
+                data-testid="btn-confirmar-cancelacion-partido"
+                onClick={confirmarCancelacionPartido}
+                disabled={cancelandoPartido}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition disabled:opacity-50"
+              >
+                {cancelandoPartido ? "Procesando..." : "Confirmar Cancelación y Reembolsar"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

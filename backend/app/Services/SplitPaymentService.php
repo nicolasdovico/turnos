@@ -60,7 +60,7 @@ class SplitPaymentService
                     'nivel_max' => $params['nivel_max'] ?? null,
                     'jugadores_requeridos' => $cuotas,
                     'jugadores_actuales' => 0,
-                    'estado' => 'pendiente_pago',
+                    'estado' => $params['estado_inicial'] ?? 'pendiente_pago',
                     'tipo_partido' => $params['tipo_partido'] ?? 'competitivo',
                 ]);
             }
@@ -136,8 +136,9 @@ class SplitPaymentService
      */
     public function cancelarPartidoAbierto(PartidoAbierto $partido, ?string $motivo = null): array
     {
-        return DB::transaction(function () use ($partido, $motivo) {
-            $partidoBloqueado = PartidoAbierto::where('id', $partido->id)
+        $resultado = DB::transaction(function () use ($partido, $motivo) {
+            $partidoBloqueado = PartidoAbierto::with(['turno.cancha', 'complejo'])
+                ->where('id', $partido->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
@@ -155,6 +156,35 @@ class SplitPaymentService
                 ->where('estado', 'pendiente')
                 ->update(['estado' => 'cancelado']);
 
+            // Reembolsar cuotas pagadas a la billetera virtual del jugador
+            $cuotasPagadas = TurnoPagoDividido::with('user')
+                ->where('partido_abierto_id', $partidoBloqueado->id)
+                ->where('estado', 'pagado')
+                ->get();
+
+            $walletService = app(WalletService::class);
+            $reembolsos = [];
+
+            foreach ($cuotasPagadas as $cuota) {
+                $monto = (float) $cuota->monto;
+                if ($cuota->user_id && $monto > 0) {
+                    $walletService->acreditar(
+                        $cuota->user_id,
+                        $partidoBloqueado->complejo_id,
+                        $monto,
+                        'reembolso_partido_abierto',
+                        $partidoBloqueado->turno_id,
+                        'Cancelación de convocatoria de partido abierto #' . $partidoBloqueado->id
+                    );
+                }
+
+                $reembolsos[] = [
+                    'nombre' => $cuota->jugador_nombre ?: ($cuota->user?->name ?? 'Jugador'),
+                    'telefono' => $cuota->jugador_telefono ?: $cuota->user?->telefono,
+                    'monto' => $monto,
+                ];
+            }
+
             // Si el turno estaba en estado bloqueado por este partido y no confirmado, liberarlo a disponible
             if ($partidoBloqueado->turno && $partidoBloqueado->turno->estado === 'bloqueado') {
                 $partidoBloqueado->turno->estado = 'disponible';
@@ -165,8 +195,49 @@ class SplitPaymentService
                 'partido_id' => $partidoBloqueado->id,
                 'estado' => $partidoBloqueado->estado,
                 'motivo' => $motivo,
+                'reembolsos' => $reembolsos,
+                'club_nombre' => $partidoBloqueado->complejo?->nombre ?? 'el club',
+                'fecha' => $partidoBloqueado->turno?->fecha
+                    ? \Carbon\Carbon::parse($partidoBloqueado->turno->fecha)->format('d/m/Y')
+                    : '',
+                'hora' => $partidoBloqueado->turno?->hora_inicio
+                    ? substr((string) $partidoBloqueado->turno->hora_inicio, 0, 5)
+                    : '',
+                'cancha' => $partidoBloqueado->turno?->cancha?->nombre ?? 'la cancha',
             ];
         });
+
+        // Enviar notificación por WhatsApp a cada jugador reembolsado
+        if (!empty($resultado['reembolsos'])) {
+            try {
+                $whatsapp = app(WhatsAppEvolutionService::class);
+                foreach ($resultado['reembolsos'] as $reembolso) {
+                    if (empty($reembolso['telefono'])) {
+                        continue;
+                    }
+                    $telefonoLimpio = preg_replace('/\D+/', '', (string) $reembolso['telefono']);
+                    if (strlen($telefonoLimpio) === 10) {
+                        $telefonoLimpio = '549' . $telefonoLimpio;
+                    }
+                    $montoFormateado = number_format($reembolso['monto'], 0, ',', '.');
+                    $mensaje = "Hola *{$reembolso['nombre']}* 👋\n\n"
+                        . "Te informamos desde *{$resultado['club_nombre']}* que la convocatoria del partido abierto del *{$resultado['fecha']}* a las *{$resultado['hora']} hs* en *{$resultado['cancha']}* fue cancelada porque no se llegó a completar el cupo de jugadores.\n\n"
+                        . "💰 Acreditamos *\${$montoFormateado}* en tu *billetera virtual del club* para que puedas usar ese saldo a favor en tu próxima reserva, cuando lo creas necesario.\n\n"
+                        . "¡Te esperamos pronto en la cancha! 🎾⚽";
+
+                    $whatsapp->enviarMensajeTexto($telefonoLimpio, $mensaje);
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Error enviando WhatsApp de reembolso de partido abierto: ' . $e->getMessage());
+            }
+        }
+
+        return [
+            'partido_id' => $resultado['partido_id'],
+            'estado' => $resultado['estado'],
+            'motivo' => $resultado['motivo'],
+            'reembolsos_procesados' => count($resultado['reembolsos']),
+        ];
     }
 
     /**

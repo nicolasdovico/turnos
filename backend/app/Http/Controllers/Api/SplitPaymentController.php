@@ -103,8 +103,8 @@ class SplitPaymentController extends Controller
             ->where('fecha', $fechaNormalizada)
             ->whereIn('estado', ['disponible', 'bloqueado', 'reservado', 'pagado'])
             ->where(function ($q) use ($horaInicioNormalizada, $horaFinNormalizada) {
-                $q->whereBetween('hora_inicio', [$horaInicioNormalizada, $horaFinNormalizada])
-                  ->orWhereBetween('hora_fin', [$horaInicioNormalizada, $horaFinNormalizada]);
+                $q->where('hora_inicio', '<', $horaFinNormalizada)
+                  ->where('hora_fin', '>', $horaInicioNormalizada);
             })
             ->first();
 
@@ -146,7 +146,23 @@ class SplitPaymentController extends Controller
                 'organizador_telefono' => $organizadorTelefono,
             ]);
 
-            $resultado = $this->splitPaymentService->crearSplit(
+            $userAuth = auth()->user();
+            $complejo = app()->bound('currentTenant') ? app('currentTenant') : null;
+            $esStaffClub = $userAuth && (
+                ($complejo && (int) $complejo->user_id === (int) $userAuth->id) ||
+                in_array($userAuth->role, ['admin', 'admin_club', 'admin_complejo', 'dueno', 'dueño', 'owner', 'superadmin', 'operador'], true)
+            );
+            if ($esStaffClub || request()->boolean('desde_panel')) {
+                $splitParams['estado_inicial'] = 'buscando';
+            }
+
+            $userAuth = auth()->user();
+        $esStaffClub = $userAuth && in_array($userAuth->role, ['admin', 'admin_club', 'dueno', 'owner', 'superadmin', 'operador'], true);
+        if ($esStaffClub) {
+            $validated['estado_inicial'] = 'buscando';
+        }
+
+        $resultado = $this->splitPaymentService->crearSplit(
                 $turno,
                 (int) $validated['cuotas'],
                 $splitParams
@@ -182,10 +198,21 @@ class SplitPaymentController extends Controller
 
         $turno = Turno::findOrFail($id);
 
+        $userAuth = auth()->user();
+        $complejo = app()->bound('currentTenant') ? app('currentTenant') : null;
+        $esStaffClub = $userAuth && (
+            ($complejo && (int) $complejo->user_id === (int) $userAuth->id) ||
+            in_array($userAuth->role, ['admin', 'admin_club', 'admin_complejo', 'dueno', 'dueño', 'owner', 'superadmin', 'operador'], true)
+        );
+        $paramsSplit = $request->all();
+        if ($esStaffClub) {
+            $paramsSplit['estado_inicial'] = 'buscando';
+        }
+
         $resultado = $this->splitPaymentService->crearSplit(
             $turno,
             (int) $request->input('cuotas'),
-            $request->all()
+            $paramsSplit
         );
 
         return response()->json([

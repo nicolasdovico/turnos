@@ -4279,3 +4279,32 @@ Tarea: Implementación de Grilla Elástica (Paso 30 min + Anti-Baches) & Turno E
 - Verificación:
   * Frontend: 22/22 archivos de prueba, 183/183 tests en verde en Vitest.
 ==============================================================================================================================
+
+
+Fecha: 2026-12-03
+Tarea: Vencimiento, Cancelación con Modal, Reembolso a Billetera y Aviso WhatsApp en Partidos Abiertos
+- Planificado en: `docs/plan_cancelacion_y_vencimiento_partidos_abiertos.md`
+- Cambios Implementados:
+  1. Backend (Laravel 11):
+     * `SplitPaymentService::cancelarPartidoAbierto`: acredita en la billetera virtual (`WalletService::acreditar`) el monto de cada cuota pagada, libera el turno si estaba bloqueado y envía automáticamente el mensaje de WhatsApp aprobado vía `WhatsAppEvolutionService` a los jugadores con teléfono registrado.
+  2. Frontend (Next.js 14):
+     * `GestionPartidosAbiertos.tsx`: filtro por defecto ocultando convocatorias pasadas ya cerradas (con botón `Ver historial pasado`), banner de alerta al administrador cuando hay convocatorias expiradas con dinero pendiente de reembolso, y modal de confirmación detallando jugadores/montos antes de cancelar.
+     * `PartidosAbiertosSection.tsx`: adaptación de textos cuando el usuario logueado es staff/admin del club.
+- Verificación:
+  * Backend: `SplitPaymentTest` 7/7 tests en verde (52 aserciones).
+  * Frontend: `GestionPartidosAbiertos.test.tsx` 2/2 en verde.
+==============================================================================================================================
+
+
+Fecha: 2026-12-03
+Tarea: Ajustes finales en Partidos Abiertos (Publicación directa desde panel, WhatsApp con prefijo 549, Horario fin y Solapamiento estricto)
+- Cambios Implementados:
+  1. Backend (Laravel 11):
+     * `SplitPaymentService.php`: fallback de teléfono/nombre desde `$cuota->user` y normalización automática `549` para números de 10 dígitos al enviar WhatsApp de reembolso.
+     * `SplitPaymentController.php`: publicación directa en estado `buscando` cuando la convocatoria se crea desde `/panel` (`desde_panel: true` o staff del club) y corrección de solapamiento estricto (`hora_inicio < $horaFin` y `hora_fin > $horaInicio`) para permitir turnos contiguos.
+  2. Frontend (Next.js 14):
+     * `GestionPartidosAbiertos.tsx`: envío de `desde_panel: true`, fallback de nombre de jugador en modal de cancelación, y visualización de `hora_inicio a hora_fin hs`.
+     * `PartidosAbiertosSection.tsx`: visualización de `hora_inicio a hora_fin hs`.
+- Verificación:
+  * Backend: `SplitPaymentTest` 7/7 tests en verde (52 aserciones).
+==============================================================================================================================

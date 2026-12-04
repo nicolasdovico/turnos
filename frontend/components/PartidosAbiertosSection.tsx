@@ -115,6 +115,10 @@ interface PartidosAbiertosSectionProps {
 
 export default function PartidosAbiertosSection({ subdomain, clubNombre }: PartidosAbiertosSectionProps) {
   const { user, token, login, register, setAuthSession } = useAuth();
+  const isClubStaff = Boolean(
+    (typeof window !== "undefined" && window.location.pathname.includes("/panel")) ||
+      (user && ["admin", "admin_club", "dueno", "owner", "superadmin", "operador"].includes(user.role || ""))
+  );
   const [partidos, setPartidos] = useState<PartidoPublico[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -498,13 +502,15 @@ export default function PartidosAbiertosSection({ subdomain, clubNombre }: Parti
           <div className="space-y-1">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-400 text-xs font-bold uppercase tracking-wider">
               <Users className="w-3.5 h-3.5" />
-              <span>Comunidad de Jugadores</span>
+              <span>{isClubStaff ? "Gestión del Club" : "Comunidad de Jugadores"}</span>
             </span>
             <h2 className="text-xl sm:text-3xl font-black text-white tracking-tight">
-              Partidos Abiertos: ¡Sumate a Jugar!
+              {isClubStaff ? "Partidos Abiertos & Split Payment" : "Partidos Abiertos: ¡Sumate a Jugar!"}
             </h2>
             <p className="text-xs sm:text-sm text-slate-300">
-              Convocatorias con lugares disponibles en {clubNombre}. Anotate, pagá tu cuota online y completá el partido.
+              {isClubStaff
+                ? `Creá y administrá convocatorias para completar turnos en ${clubNombre}. Compartí el link por WhatsApp para que cada jugador abone su cuota.`
+                : `Convocatorias con lugares disponibles en ${clubNombre}. Anotate, pagá tu cuota online y completá el partido.`}
             </p>
           </div>
 
@@ -523,9 +529,15 @@ export default function PartidosAbiertosSection({ subdomain, clubNombre }: Parti
         {partidos.length === 0 ? (
           <div className="p-8 rounded-2xl bg-slate-900/50 border border-slate-800 text-center space-y-3">
             <Users className="w-10 h-10 text-slate-500 mx-auto" />
-            <h4 className="text-sm font-bold text-white">No hay partidos abiertos buscando jugadores en este momento</h4>
+            <h4 className="text-sm font-bold text-white">
+              {isClubStaff
+                ? "No hay partidos abiertos activos en este momento"
+                : "No hay partidos abiertos buscando jugadores en este momento"}
+            </h4>
             <p className="text-xs text-slate-400 max-w-md mx-auto">
-              ¿Tenés ganas de jugar pero te falta gente? Creá una convocatoria con el día, cancha y nivel que prefieras. Pagás solo tu parte y otros jugadores se suman.
+              {isClubStaff
+                ? "Creá una convocatoria para un turno o cancha libre y compartila con tus clientes para completar el partido y asegurar la ocupación."
+                : "¿Tenés ganas de jugar pero te falta gente? Creá una convocatoria con el día, cancha y nivel que prefieras. Pagás solo tu parte y otros jugadores se suman."}
             </p>
             <button
               type="button"
@@ -579,7 +591,7 @@ export default function PartidosAbiertosSection({ subdomain, clubNombre }: Parti
                         <span>{turno?.fecha ? formatFechaDDMMAAAA(turno.fecha) : ""}</span>
                         <span>•</span>
                         <Clock className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                        <span>{turno?.hora_inicio?.substring(0, 5)} hs</span>
+                        <span>{turno?.hora_inicio?.substring(0, 5)}{turno?.hora_fin ? ` a ${turno.hora_fin.substring(0, 5)}` : ""} hs</span>
                       </div>
                     </div>
 
