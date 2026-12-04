@@ -1325,7 +1325,7 @@ export default function GestionPartidosAbiertos({
                     {cuotasPagadas.map((c) => (
                       <div key={c.id} className="flex items-center justify-between text-xs">
                         <span className="text-slate-200 font-medium">
-                          {c.jugador_nombre ||
+                          {(c as any).jugador_nombre ||
                             (c as any).user?.name ||
                             (c.cuota_numero === 1 ? partidoACancelar.organizador?.name : null) ||
                             `Jugador #${c.cuota_numero}`}
