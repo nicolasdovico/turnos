@@ -117,7 +117,7 @@ export default function PartidosAbiertosSection({ subdomain, clubNombre }: Parti
   const { user, token, login, register, setAuthSession } = useAuth();
   const isClubStaff = Boolean(
     (typeof window !== "undefined" && window.location.pathname.includes("/panel")) ||
-      (user && ["admin", "admin_club", "dueno", "owner", "superadmin", "operador"].includes(user.role || ""))
+      (user && ["admin", "admin_club", "dueno", "owner", "superadmin", "operador"].includes((user as any).role || ""))
   );
   const [partidos, setPartidos] = useState<PartidoPublico[]>([]);
   const [loading, setLoading] = useState(true);
