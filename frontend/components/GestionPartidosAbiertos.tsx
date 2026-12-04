@@ -502,10 +502,10 @@ export default function GestionPartidosAbiertos({
 
   // Filtrado
   const [mostrarHistorial, setMostrarHistorial] = useState(false);
-  const [partidoACancelar, setPartidoACancelar] = useState<PartidoAbierto | null>(null);
+  const [partidoACancelar, setPartidoACancelar] = useState<PartidoAbiertoItem | null>(null);
   const [cancelandoPartido, setCancelandoPartido] = useState(false);
 
-  const esPartidoVencido = (p: PartidoAbierto): boolean => {
+  const esPartidoVencido = (p: PartidoAbiertoItem): boolean => {
     if (!p.turno?.fecha) return false;
     const hora = p.turno.hora_inicio ? p.turno.hora_inicio.slice(0, 5) : "23:59";
     const fechaHora = new Date(`${p.turno.fecha}T${hora}:00`);
