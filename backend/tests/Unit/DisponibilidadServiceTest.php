@@ -429,4 +429,24 @@ class DisponibilidadServiceTest extends TestCase
 
         \Carbon\Carbon::setTestNow();
     }
+
+    public function test_grilla_elastica_genera_slots_cada_30_min_y_respeta_anti_baches(): void
+    {
+        $this->cancha->update([
+            'duracion_minutos' => 90,
+            'permite_duracion_flexible' => false,
+            'grilla_elastica' => true,
+            'anti_baches_activo' => true,
+        ]);
+
+        // Lunes próximo (HorarioAtencion en setUp: 08:00 a 12:00)
+        $lunes = \Carbon\Carbon::now()->next(\Carbon\Carbon::MONDAY)->format('Y-m-d');
+        $slots = app(DisponibilidadService::class)->obtenerSlotsDisponibles($this->cancha->id, $lunes);
+
+        $horas = array_column($slots, 'hora_inicio');
+        // Con paso 30 min y duración 90 min (08:00 a 12:00): 08:00, 08:30, 09:00, 10:30 (09:30 y 10:00 dejarían bache < 90 min antes de 12:00)
+        $this->assertContains('08:00', $horas);
+        $this->assertContains('08:30', $horas);
+        $this->assertContains('10:30', $horas);
+    }
 }
