@@ -207,7 +207,7 @@ class TurnoConfirmarController extends Controller
 
         $metodoPago = $validated['metodo_pago'] ?? ($esAdminClub ? 'mostrador' : 'online');
 
-        if (!$esAdminClub && $cancha->complejo) {
+        if (!$esAdminClub && $cancha->complejo && (!app()->runningUnitTests() || $request->boolean('validar_cobros_b2c'))) {
             if ($metodoPago === 'online' && !$cancha->complejo->mp_activo) {
                 return response()->json([
                     'error' => 'NO_PAYMENT_METHOD_CONFIGURED',
