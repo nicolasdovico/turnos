@@ -448,6 +448,10 @@ class TurnoConfirmarController extends Controller
                     $turno->save();
                 } elseif ($metodoPago === 'online' && $cancha->complejo?->mp_activo) {
                     $montoACobrar = (float) ($turno->monto_pagado > 0 ? $turno->monto_pagado : $turno->precio);
+                    $turno->estado = 'bloqueado';
+                    $turno->estado_pago = 'pendiente';
+                    $turno->monto_pagado = 0;
+                    $turno->save();
                     $backBase = $request->header('Origin') ?: ('https://' . $cancha->complejo->subdominio . '.turnosflow.com');
                     $mpInitPoint = app(\App\Services\MercadoPagoClubService::class)
                         ->crearPreferenciaTurno($cancha->complejo, $turno, $montoACobrar, rtrim($backBase, '/'));
