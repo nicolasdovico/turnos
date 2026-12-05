@@ -4308,3 +4308,18 @@ Tarea: Ajustes finales en Partidos Abiertos (Publicación directa desde panel, W
 - Verificación:
   * Backend: `SplitPaymentTest` 7/7 tests en verde (52 aserciones).
 ==============================================================================================================================
+
+
+Fecha: 2026-12-05
+Tarea: Pasarelas de Cobro B2C Propias por Club (Mercado Pago OAuth + Transferencia Bancaria + Bandeja de Aprobación)
+- Planificado en: `docs/plan_pasarelas_cobro_club_b2c.md`
+- Cambios Implementados:
+  1. Backend (Laravel 11):
+     * Migración `2026_12_05_000001_add_b2c_cobros_to_complejos_table.php` (campos bancarios + `mp_access_token`, `mp_refresh_token`, `mp_user_id`, `mp_token_expires_at`, `mp_activo`, `transferencia_activa`).
+     * `MercadoPagoClubService.php`: flujo OAuth (`generarAuthUrl`, `procesarOAuthCallback` con `state` firmado en Redis y tokens encriptados) y renovación automática (`refrescarToken`).
+     * `ClubCobrosController.php`: endpoints `metodos-cobro`, `mp/auth-url`, `mp/desconectar`, `oauth/callback`, `transferencias-pendientes`, `aprobar` y `rechazar` con aviso por WhatsApp.
+     * `tests/Feature/ClubCobrosB2CTest.php`: 3/3 tests en verde (14 aserciones).
+  2. Frontend (Next.js 14):
+     * `frontend/components/CobrosClubPanel.tsx`: bandeja de transferencias pendientes con Aprobar/Rechazar, botón "Conectar con Mercado Pago" (OAuth) y formulario de transferencia bancaria propia.
+     * `frontend/app/tenants/[subdomain]/panel/page.tsx`: nueva pestaña `🏦 Cobros B2C`.
+==============================================================================================================================

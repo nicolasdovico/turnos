@@ -8,6 +8,7 @@ import ResumenDiarioTurnos from "@/components/ResumenDiarioTurnos";
 import GestionBilleteras from "@/components/GestionBilleteras";
 import GestionClientes from "@/components/GestionClientes";
 import FacturacionClubPanel from "@/components/FacturacionClubPanel";
+import CobrosClubPanel from "@/components/CobrosClubPanel";
 import BrandingClubPanel from "@/components/BrandingClubPanel";
 import GestionPaginasCMS from "@/components/GestionPaginasCMS";
 import GestionPOSBuffet from "@/components/GestionPOSBuffet";
@@ -446,7 +447,7 @@ export default function ClubAdminPanel() {
          localStorage.getItem("auth_token"))
       : null);
 
-  const [activeTab, setActiveTab] = useState<"canchas" | "resumen" | "caja" | "clientes" | "modulos" | "horarios" | "turnos-fijos" | "politicas" | "billeteras" | "config" | "facturacion" | "sitio-web" | "pos-buffet" | "partidos-abiertos">("canchas");
+  const [activeTab, setActiveTab] = useState<"canchas" | "resumen" | "caja" | "clientes" | "modulos" | "horarios" | "turnos-fijos" | "politicas" | "billeteras" | "config" | "facturacion" | "cobros" | "sitio-web" | "pos-buffet" | "partidos-abiertos">("canchas");
   const [subTabSitioWeb, setSubTabSitioWeb] = useState<"branding" | "paginas">("branding");
   const [openBillingPaymentModal, setOpenBillingPaymentModal] = useState(false);
   const [suscripcionAlerta, setSuscripcionAlerta] = useState<{
@@ -2814,6 +2815,17 @@ export default function ClubAdminPanel() {
             data-testid="tab-facturacion"
           >
             💳 Facturación & Abono
+          </button>
+          <button
+            onClick={() => setActiveTab("cobros")}
+            className={`pb-3 transition border-b-2 flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+              activeTab === "cobros"
+                ? "border-emerald-500 text-emerald-400"
+                : "border-transparent text-slate-400 hover:text-slate-200"
+            }`}
+            data-testid="tab-cobros"
+          >
+            🏦 Cobros B2C
           </button>
         </div>
 
@@ -6780,6 +6792,12 @@ export default function ClubAdminPanel() {
         {/* ========================================================================= */}
         {/* TAB 10: FACTURACIÓN & ABONO DEL CLUB */}
         {/* ========================================================================= */}
+        {activeTab === "cobros" && (
+          <div className="max-w-4xl mx-auto">
+            <CobrosClubPanel subdomain={subdomain} token={token} />
+          </div>
+        )}
+
         {activeTab === "facturacion" && (
           <div className="mt-8">
             <FacturacionClubPanel

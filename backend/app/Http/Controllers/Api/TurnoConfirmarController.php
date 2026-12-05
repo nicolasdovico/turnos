@@ -206,6 +206,21 @@ class TurnoConfirmarController extends Controller
         }
 
         $metodoPago = $validated['metodo_pago'] ?? ($esAdminClub ? 'mostrador' : 'online');
+
+        if (!$esAdminClub && $cancha->complejo) {
+            if ($metodoPago === 'online' && !$cancha->complejo->mp_activo) {
+                return response()->json([
+                    'error' => 'NO_PAYMENT_METHOD_CONFIGURED',
+                    'message' => 'Este club aún no tiene habilitado el cobro online con Mercado Pago.',
+                ], 422);
+            }
+            if ($metodoPago === 'transferencia' && !$cancha->complejo->transferencia_activa) {
+                return response()->json([
+                    'error' => 'NO_PAYMENT_METHOD_CONFIGURED',
+                    'message' => 'Este club aún no tiene habilitado el cobro por transferencia bancaria.',
+                ], 422);
+            }
+        }
         $horaInicioCarbon = Carbon::parse($fechaNormalizada . ' ' . $horaInicioNormalizada);
         $horaFinCarbon = Carbon::parse($fechaNormalizada . ' ' . $horaFinNormalizada);
         $duracionCalculada = (int) $horaInicioCarbon->diffInMinutes($horaFinCarbon);

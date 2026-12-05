@@ -288,7 +288,18 @@ Route::prefix('auth')->group(function () {
 
 Route::prefix('webhooks')->group(function () {
     Route::post('/mercadopago', [\App\Http\Controllers\Api\PaymentWebhookController::class, 'handleMercadoPago']);
+    Route::get('/mercadopago/oauth/callback', [\App\Http\Controllers\Api\ClubCobrosController::class, 'oauthCallback']);
     Route::post('/stripe', [\App\Http\Controllers\Api\PaymentWebhookController::class, 'handleStripe']);
+});
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/clubs/{subdomain}/metodos-cobro', [\App\Http\Controllers\Api\ClubCobrosController::class, 'getMetodosCobro']);
+    Route::put('/clubs/{subdomain}/metodos-cobro', [\App\Http\Controllers\Api\ClubCobrosController::class, 'updateMetodosCobro']);
+    Route::get('/clubs/{subdomain}/metodos-cobro/mp/auth-url', [\App\Http\Controllers\Api\ClubCobrosController::class, 'getMpAuthUrl']);
+    Route::post('/clubs/{subdomain}/metodos-cobro/mp/desconectar', [\App\Http\Controllers\Api\ClubCobrosController::class, 'desconectarMp']);
+    Route::get('/clubs/{subdomain}/transferencias-pendientes', [\App\Http\Controllers\Api\ClubCobrosController::class, 'getTransferenciasPendientes']);
+    Route::post('/clubs/{subdomain}/transferencias-pendientes/{turnoId}/aprobar', [\App\Http\Controllers\Api\ClubCobrosController::class, 'aprobarTransferencia']);
+    Route::post('/clubs/{subdomain}/transferencias-pendientes/{turnoId}/rechazar', [\App\Http\Controllers\Api\ClubCobrosController::class, 'rechazarTransferencia']);
 });
 
 Route::post('/assets/presigned-url', [\App\Http\Controllers\Api\AssetUploadController::class, 'generatePresignedUrl']);
