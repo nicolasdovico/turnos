@@ -4497,7 +4497,7 @@ export default function GrillaHoraria({
                       </button>
                     </div>
                     <p className="text-[10px] text-slate-400 leading-relaxed">
-                      En desarrollo, al confirmar la reserva el pago online se aprueba automáticamente sin cobro real. En producción se integrará la pasarela definitiva (Mercado Pago / Stripe).
+                      Al confirmar, si el club tiene Mercado Pago conectado serás redirigido a Checkout Pro para abonar de forma segura. En modo local sin pasarela, se simula la aprobación.
                     </p>
                   </div>
 
