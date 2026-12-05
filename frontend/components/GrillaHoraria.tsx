@@ -3452,7 +3452,11 @@ export default function GrillaHoraria({
                             </span>
                           ) : isClima ? (
                             <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 whitespace-nowrap">
-                              🌧️ {turno.estado === "bloqueado" ? "Bloqueo Lluvia" : "Cancelado Lluvia"}
+                              {turno.estado === "bloqueado"
+                                ? (turno as any).motivo_cancelacion === "lluvia"
+                                  ? "🌧️ Bloqueo Lluvia"
+                                  : "⏳ Esperando Pago"
+                                : "🌧️ Cancelado Lluvia"}
                             </span>
                           ) : (
                             <span
