@@ -2400,7 +2400,12 @@ export default function GrillaHoraria({
         ? `¡Turno de las ${activeLock.horaInicio} hs asignado exitosamente a ${targetNombre || "Cliente Mostrador"}!`
         : `¡Cuenta verificada y reserva confirmada con éxito para el ${formatFechaDDMMAAAA(activeLock.fecha)} de ${activeLock.horaInicio} a ${activeLock.horaFin} hs! Te esperamos.`;
 
-      addToast("success", successMsg);
+      if (data.mp_init_point) {
+        window.location.href = data.mp_init_point;
+        return;
+      }
+
+      addToast("success", data.message || successMsg);
 
       if (data.turno) {
         const confirmedItem: TurnoOcupado = {

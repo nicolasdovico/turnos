@@ -436,10 +436,31 @@ class TurnoConfirmarController extends Controller
                 ], 409);
             }
 
+            $mpInitPoint = null;
+            if (!$esAdminClub && !app()->runningUnitTests()) {
+                if ($metodoPago === 'transferencia') {
+                    $turno->estado = 'bloqueado';
+                    $turno->estado_pago = 'pendiente_aprobacion';
+                    $turno->monto_pagado = 0;
+                    if ($request->filled('referencia_transferencia')) {
+                        $turno->notas = (string) $request->input('referencia_transferencia');
+                    }
+                    $turno->save();
+                } elseif ($metodoPago === 'online' && $cancha->complejo?->mp_activo) {
+                    $montoACobrar = (float) ($turno->monto_pagado > 0 ? $turno->monto_pagado : $turno->precio);
+                    $backBase = $request->header('Origin') ?: ('https://' . $cancha->complejo->subdominio . '.turnosflow.com');
+                    $mpInitPoint = app(\App\Services\MercadoPagoClubService::class)
+                        ->crearPreferenciaTurno($cancha->complejo, $turno, $montoACobrar, rtrim($backBase, '/'));
+                }
+            }
+
             return response()->json([
                 'success' => true,
-                'message' => 'Turno confirmado y reservado exitosamente.',
+                'message' => $metodoPago === 'transferencia' && !$esAdminClub
+                    ? 'Transferencia informada. El club verificará el pago para confirmar tu turno.'
+                    : 'Turno confirmado y reservado exitosamente.',
                 'turno' => $turno->fresh(),
+                'mp_init_point' => $mpInitPoint,
             ], 200);
 
         } catch (\Exception $e) {

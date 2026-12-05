@@ -288,6 +288,7 @@ Route::prefix('auth')->group(function () {
 
 Route::prefix('webhooks')->group(function () {
     Route::post('/mercadopago', [\App\Http\Controllers\Api\PaymentWebhookController::class, 'handleMercadoPago']);
+    Route::post('/mercadopago/club/{uuid}', [\App\Http\Controllers\Api\ClubCobrosController::class, 'webhookClub']);
     Route::get('/mercadopago/oauth/callback', [\App\Http\Controllers\Api\ClubCobrosController::class, 'oauthCallback']);
     Route::post('/stripe', [\App\Http\Controllers\Api\PaymentWebhookController::class, 'handleStripe']);
 });

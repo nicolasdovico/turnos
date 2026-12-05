@@ -155,4 +155,91 @@ class MercadoPagoClubService
 
         return $data['access_token'];
     }
+
+    public function crearPreferenciaTurno(Complejo $complejo, \App\Models\Turno $turno, float $montoACobrar, string $backUrlBase): ?string
+    {
+        $accessToken = $this->obtenerAccessTokenValido($complejo);
+        if (!$accessToken) {
+            return null;
+        }
+
+        $notificationUrl = url("/api/webhooks/mercadopago/club/{$complejo->uuid}");
+        $canchaNombre = $turno->cancha?->nombre ?? 'Cancha';
+        $fecha = \Carbon\Carbon::parse($turno->fecha)->format('d/m/Y');
+        $hora = substr((string) $turno->hora_inicio, 0, 5);
+
+        $response = Http::withToken($accessToken)
+            ->post('https://api.mercadopago.com/checkout/preferences', [
+                'items' => [
+                    [
+                        'title' => "Reserva {$canchaNombre} - {$fecha} {$hora} hs ({$complejo->nombre})",
+                        'quantity' => 1,
+                        'currency_id' => 'ARS',
+                        'unit_price' => round($montoACobrar, 2),
+                    ],
+                ],
+                'external_reference' => "turno:{$turno->id}:complejo:{$complejo->id}",
+                'notification_url' => $notificationUrl,
+                'back_urls' => [
+                    'success' => "{$backUrlBase}/?mp_pago=success&turno_id={$turno->id}",
+                    'failure' => "{$backUrlBase}/?mp_pago=failure&turno_id={$turno->id}",
+                    'pending' => "{$backUrlBase}/?mp_pago=pending&turno_id={$turno->id}",
+                ],
+                'auto_return' => 'approved',
+            ]);
+
+        if (!$response->successful()) {
+            Log::warning("Error creando preferencia MP para club {$complejo->id}: " . $response->body());
+            return null;
+        }
+
+        return $response->json('init_point');
+    }
+
+    public function procesarWebhookClub(Complejo $complejo, string $paymentId): bool
+    {
+        $accessToken = $this->obtenerAccessTokenValido($complejo);
+        if (!$accessToken) {
+            return false;
+        }
+
+        $response = Http::withToken($accessToken)
+            ->get("https://api.mercadopago.com/v1/payments/{$paymentId}");
+
+        if (!$response->successful()) {
+            Log::warning("Error consultando pago MP {$paymentId} para club {$complejo->id}");
+            return false;
+        }
+
+        $payment = $response->json();
+        if (($payment['status'] ?? '') !== 'approved') {
+            return false;
+        }
+
+        $extRef = (string) ($payment['external_reference'] ?? '');
+        if (!preg_match('/^turno:(\d+):complejo:(\d+)$/', $extRef, $matches)) {
+            return false;
+        }
+
+        $turnoId = (int) $matches[1];
+        $montoPagado = (float) ($payment['transaction_amount'] ?? 0);
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($complejo, $turnoId, $montoPagado) {
+            $turno = \App\Models\Turno::where('complejo_id', $complejo->id)
+                ->where('id', $turnoId)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$turno) {
+                return;
+            }
+
+            $turno->estado = 'reservado';
+            $turno->monto_pagado = max((float) $turno->monto_pagado, $montoPagado);
+            $turno->estado_pago = ((float) $turno->monto_pagado >= (float) $turno->precio) ? 'pagado' : 'senado';
+            $turno->save();
+        });
+
+        return true;
+    }
 }

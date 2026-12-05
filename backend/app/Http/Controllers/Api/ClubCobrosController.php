@@ -275,4 +275,21 @@ class ClubCobrosController extends Controller
 
         return response()->json(['message' => 'Transferencia rechazada y turno liberado.']);
     }
+
+    public function webhookClub(Request $request, string $uuid): JsonResponse
+    {
+        $complejo = Complejo::where('uuid', $uuid)->first();
+        if (!$complejo) {
+            return response()->json(['status' => 'ignored'], 404);
+        }
+
+        $type = $request->input('type') ?? $request->input('topic');
+        $paymentId = $request->input('data.id') ?? $request->input('id');
+
+        if ($type === 'payment' && $paymentId) {
+            $this->mpClubService->procesarWebhookClub($complejo, (string) $paymentId);
+        }
+
+        return response()->json(['status' => 'ok']);
+    }
 }
