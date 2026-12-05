@@ -4509,6 +4509,11 @@ export default function GrillaHoraria({
 
                   <div className="pt-1 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-amber-300 font-semibold">
                     <span>⏱️ Tiempo restante de retención:</span>
+                  {!isAdmin && (
+                    <p className="text-[10px] text-slate-400">
+                      ⏳ Al ir a Mercado Pago, tenés <span className="text-amber-300 font-semibold">15 minutos</span> para completar el pago antes de que el horario se libere automáticamente.
+                    </p>
+                  )}
                     <span className="font-mono bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
                       {formatCountdown(remainingSeconds)}
                     </span>

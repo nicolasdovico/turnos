@@ -236,5 +236,8 @@ https://api.turnosflow.com
  nicolasdovico@gmail.com
  admin1234
 
- Usuario de prueba en produccion
+ Usuario de prueba en produccion (administrador de clubes)
  tamarakshop@gmail.com (con cuenta de Google0)
+
+ Usuario de prueba e produccin (jugador que reserva turnos)
+ nicolasdovico@gmail.com (con cuenta de Google)

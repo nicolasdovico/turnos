@@ -11,3 +11,5 @@ Artisan::command('inspire', function () {
 Schedule::command('iot:sincronizar-luces')->everyMinute();
 Schedule::command('turnos:enviar-recordatorios')->everyFiveMinutes();
 
+
+\Illuminate\Support\Facades\Schedule::command('turnos:liberar-impagos')->everyFiveMinutes();
