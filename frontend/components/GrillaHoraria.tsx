@@ -4476,8 +4476,9 @@ export default function GrillaHoraria({
                   )}
 
                   {/* Discrete Sandbox / Testing Reminder (Option 1) */}
-                  <div
-                    data-testid="dev-mode-reminder"
+                  {process.env.NODE_ENV !== "production" && (
+                    <div
+                      data-testid="dev-mode-reminder"
                     className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 text-[11px] text-slate-400 space-y-1.5"
                   >
                     <div className="flex items-center justify-between text-xs font-semibold text-slate-300">
@@ -4500,6 +4501,7 @@ export default function GrillaHoraria({
                       Al confirmar, si el club tiene Mercado Pago conectado serás redirigido a Checkout Pro para abonar de forma segura. En modo local sin pasarela, se simula la aprobación.
                     </p>
                   </div>
+                  )}
 
                   <div className="pt-1 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-amber-300 font-semibold">
                     <span>⏱️ Tiempo restante de retención:</span>
