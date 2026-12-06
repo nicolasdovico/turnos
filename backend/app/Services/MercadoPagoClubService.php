@@ -165,7 +165,7 @@ class MercadoPagoClubService
 
         $notificationUrl = url("/api/webhooks/mercadopago/club/{$complejo->uuid}");
         $canchaNombre = $turno->cancha?->nombre ?? 'Cancha';
-        $fecha = \Carbon\Carbon::parse($turno->fecha)->format('d/m/Y');
+        $fecha = \Carbon\Carbon::parse($turno->fecha)->format('d-m-Y');
         $hora = substr((string) $turno->hora_inicio, 0, 5);
 
         $response = Http::withToken($accessToken)
