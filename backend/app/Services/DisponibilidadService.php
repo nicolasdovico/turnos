@@ -117,7 +117,9 @@ class DisponibilidadService
         Turno::where('cancha_id', $canchaId)
             ->where('estado', 'bloqueado')
             ->where('estado_pago', 'pendiente')
-            ->whereNull('motivo_cancelacion')
+            ->where(function ($q) {
+                $q->whereNull('motivo_cancelacion')->orWhere('motivo_cancelacion', '');
+            })
             ->where('updated_at', '<=', now()->subMinutes(15))
             ->whereDoesntHave('partidoAbierto')
             ->update(['estado' => 'disponible']);

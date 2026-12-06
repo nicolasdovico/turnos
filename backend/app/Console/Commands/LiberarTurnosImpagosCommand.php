@@ -20,7 +20,9 @@ class LiberarTurnosImpagosCommand extends Command
         $turnos = Turno::withoutGlobalScopes()
             ->where('estado', 'bloqueado')
             ->where('estado_pago', 'pendiente')
-            ->whereNull('motivo_cancelacion')
+            ->where(function ($q) {
+                $q->whereNull('motivo_cancelacion')->orWhere('motivo_cancelacion', '');
+            })
             ->where('updated_at', '<=', $limite)
             ->whereDoesntHave('partidoAbierto')
             ->get();
