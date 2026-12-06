@@ -3261,7 +3261,10 @@ export default function GrillaHoraria({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
             <div>
               <h3 className="text-sm font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-2">
-                <span>🎉</span> Tus Reservas Confirmadas ({clientConfirmedTurnos.length})
+                <span>{clientConfirmedTurnos.every((t) => t.estado === "bloqueado" || t.estado_pago === "pendiente" || t.estado_pago === "pendiente_aprobacion") ? "⏳" : "🎉"}</span>{" "}
+                {clientConfirmedTurnos.every((t) => t.estado === "bloqueado" || t.estado_pago === "pendiente" || t.estado_pago === "pendiente_aprobacion")
+                  ? `Tus Reservas Pendientes de Pago (${clientConfirmedTurnos.length})`
+                  : `Tus Reservas (${clientConfirmedTurnos.length})`}
               </h3>
               <p className="text-xs text-slate-400">
                 Detalle de tus turnos reservados para el día {fecha}. ¡Te esperamos en el club!
@@ -3269,7 +3272,13 @@ export default function GrillaHoraria({
             </div>
             <span className="self-start sm:self-auto px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-bold flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Reserva Exitosa</span>
+              <span>
+                {turno.estado === "bloqueado" || turno.estado_pago === "pendiente"
+                  ? "⏳ Pendiente de Pago"
+                  : turno.estado_pago === "pendiente_aprobacion"
+                  ? "⏳ Esperando Aprobación"
+                  : "Reserva Exitosa"}
+              </span>
             </span>
           </div>
 
@@ -3348,7 +3357,11 @@ export default function GrillaHoraria({
                   <div className="pt-2 border-t border-slate-800/60 flex items-center justify-between text-[11px] text-slate-400">
                     <span>Total: <strong className="text-white">{formatPrecio(turno.precio || 0)}</strong></span>
                     <div className="flex items-center gap-2">
-                      <span className="text-emerald-400 font-medium">✓ Cancha confirmada</span>
+                      {turno.estado === "bloqueado" || turno.estado_pago === "pendiente" || turno.estado_pago === "pendiente_aprobacion" ? (
+                        <span className="text-amber-400 font-medium">⏳ Pendiente de confirmación por pago</span>
+                      ) : (
+                        <span className="text-emerald-400 font-medium">✓ Cancha confirmada</span>
+                      )}
                       {turno.id && (
                         <button
                           type="button"
