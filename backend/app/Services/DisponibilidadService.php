@@ -113,6 +113,15 @@ class DisponibilidadService
         $horaCierre = Carbon::parse($fecha . ' ' . $horario->hora_cierre, $timezone);
         $ahora = Carbon::now($timezone);
 
+        // Liberar automáticamente turnos bloqueados pendientes de pago online (> 15 min)
+        Turno::where('cancha_id', $canchaId)
+            ->where('estado', 'bloqueado')
+            ->where('estado_pago', 'pendiente')
+            ->whereNull('motivo_cancelacion')
+            ->where('updated_at', '<=', now()->subMinutes(15))
+            ->whereDoesntHave('partidoAbierto')
+            ->update(['estado' => 'disponible']);
+
         // Fetch non-available turnos in database (reservado, bloqueado, confirmado, etc. o cancelado por lluvia)
         $turnosOcupados = Turno::with(['cliente', 'ventas.items.producto', 'partidoAbierto'])
             ->where('cancha_id', $canchaId)
