@@ -1952,6 +1952,7 @@ export default function GrillaHoraria({
         if (!isRecentlyConfirmed) {
           if (freeStartTimes.has(hora)) return;
           if (t.id && occupiedTurnoMap.has(hora) && occupiedTurnoMap.get(hora) !== Number(t.id)) return;
+          if ((t.estado === "bloqueado" || t.estado_pago === "pendiente") && !occupiedTurnoMap.has(hora)) return;
         }
 
         if (t.estado === "cancelado" || (t as any).estado_pago === "reembolsado") return;
