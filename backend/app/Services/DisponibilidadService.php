@@ -122,7 +122,16 @@ class DisponibilidadService
             })
             ->where('updated_at', '<=', now()->subMinutes(15))
             ->whereDoesntHave('partidoAbierto')
-            ->update(['estado' => 'disponible']);
+            ->update([
+                'estado' => 'disponible',
+                'cliente_id' => null,
+                'cliente_nombre' => null,
+                'cliente_telefono' => null,
+                'cliente_email' => null,
+                'metodo_pago' => null,
+                'monto_pagado' => 0,
+                'saldo_pendiente' => 0,
+            ]);
 
         // Fetch non-available turnos in database (reservado, bloqueado, confirmado, etc. o cancelado por lluvia)
         $turnosOcupados = Turno::with(['cliente', 'ventas.items.producto', 'partidoAbierto'])

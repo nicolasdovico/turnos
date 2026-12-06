@@ -30,6 +30,13 @@ class LiberarTurnosImpagosCommand extends Command
         $liberados = 0;
         foreach ($turnos as $turno) {
             $turno->estado = 'disponible';
+            $turno->cliente_id = null;
+            $turno->cliente_nombre = null;
+            $turno->cliente_telefono = null;
+            $turno->cliente_email = null;
+            $turno->metodo_pago = null;
+            $turno->monto_pagado = 0;
+            $turno->saldo_pendiente = 0;
             $turno->save();
             $liberados++;
         }
