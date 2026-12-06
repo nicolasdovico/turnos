@@ -127,7 +127,6 @@ class DisponibilidadService
                 'cliente_id' => null,
                 'cliente_nombre' => null,
                 'cliente_telefono' => null,
-                'cliente_email' => null,
                 'metodo_pago' => null,
                 'monto_pagado' => 0,
                 'saldo_pendiente' => 0,
