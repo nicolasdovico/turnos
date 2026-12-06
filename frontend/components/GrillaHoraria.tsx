@@ -3267,7 +3267,7 @@ export default function GrillaHoraria({
                   : `Tus Reservas (${clientConfirmedTurnos.length})`}
               </h3>
               <p className="text-xs text-slate-400">
-                Detalle de tus turnos reservados para el día {fecha}. ¡Te esperamos en el club!
+                Detalle de tus turnos reservados para el día {formatFechaDDMMAAAA(fecha)}. ¡Te esperamos en el club!
               </p>
             </div>
             <span className="self-start sm:self-auto px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-bold flex items-center gap-1.5">
