@@ -3273,9 +3273,9 @@ export default function GrillaHoraria({
             <span className="self-start sm:self-auto px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-bold flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>
-                {turno.estado === "bloqueado" || turno.estado_pago === "pendiente"
+                {clientConfirmedTurnos.every((t) => t.estado === "bloqueado" || t.estado_pago === "pendiente")
                   ? "⏳ Pendiente de Pago"
-                  : turno.estado_pago === "pendiente_aprobacion"
+                  : clientConfirmedTurnos.every((t) => t.estado_pago === "pendiente_aprobacion")
                   ? "⏳ Esperando Aprobación"
                   : "Reserva Exitosa"}
               </span>
