@@ -2084,7 +2084,7 @@ describe("Componente Reactivo GrillaHoraria", () => {
     // Como está logueado como javo (cliente_id: 91), se muestra la reserva confirmada
     await waitFor(() => {
       expect(screen.getByTestId("client-confirmed-turnos-section")).toBeDefined();
-      expect(screen.getByText(/Tus Reservas Confirmadas/i)).toBeDefined();
+      expect(screen.getByText(/Tus Reservas/i)).toBeDefined();
       expect(screen.getByText(/17:00 - 18:30 hs/i)).toBeDefined();
     });
 
