@@ -61,7 +61,7 @@ class ClubReporteService
         $turnosQuery = Turno::where('complejo_id', $complejo->id)
             ->whereBetween('fecha', [$strDesde, $strHasta])
             ->where(function ($q) {
-                $q->whereNotIn('estado', ['cancelado', 'rechazado', 'anulado'])
+                $q->whereNotIn('estado', ['disponible', 'cancelado', 'rechazado', 'anulado'])
                   ->orWhere(function ($sub) {
                       $sub->where('estado', 'cancelado')
                           ->where('estado_pago', 'retenido_penalidad')
