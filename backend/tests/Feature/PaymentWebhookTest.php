@@ -320,4 +320,142 @@ class PaymentWebhookTest extends TestCase
         // Al completarse todas las cuotas, el turno se confirma automáticamente
         $this->assertEquals('reservado', $turno->fresh()->estado);
     }
+
+    public function test_mercadopago_webhook_sends_whatsapp_when_player_has_phone_and_skips_email(): void
+    {
+        $complejo = Complejo::create([
+            'nombre' => 'Complejo Aviso WP',
+            'subdominio' => 'complejoavisowp',
+            'estado' => 'activo',
+        ]);
+
+        $cancha = Cancha::create([
+            'complejo_id' => $complejo->id,
+            'nombre' => 'Cancha WP',
+            'deporte' => 'padel',
+            'superficie' => 'sintetico',
+            'techada' => true,
+            'precio_base' => 10000,
+            'estado' => 'activo',
+        ]);
+
+        $jugador = \App\Models\User::create([
+            'name' => 'Juan Pérez',
+            'email' => 'juan@example.com',
+            'password' => bcrypt('secret123'),
+            'telefono' => '5491155551234',
+        ]);
+
+        $turno = Turno::create([
+            'complejo_id' => $complejo->id,
+            'cancha_id' => $cancha->id,
+            'cliente_id' => $jugador->id,
+            'fecha' => '2026-09-04',
+            'hora_inicio' => '18:00',
+            'hora_fin' => '19:00',
+            'precio' => 10000,
+            'estado' => 'bloqueado',
+            'es_fijo' => false,
+        ]);
+
+        $mockWp = \Mockery::mock(\App\Services\WhatsAppEvolutionService::class);
+        $mockWp->shouldReceive('enviarMensajeTexto')
+            ->once()
+            ->with('5491155551234', \Mockery::on(fn ($msg) => str_contains($msg, 'Reserva Confirmada') && str_contains($msg, 'Cancha WP')))
+            ->andReturn(true);
+        $this->app->instance(\App\Services\WhatsAppEvolutionService::class, $mockWp);
+
+        \Illuminate\Support\Facades\Mail::shouldReceive('raw')->never();
+
+        $paymentId = '99887766';
+        $requestId = 'req-wp-1';
+        $ts = time();
+        $secret = config('services.mercadopago.webhook_secret', 'test_mp_secret');
+        $signature = hash_hmac('sha256', "id:{$paymentId};request-id:{$requestId};ts:{$ts};", $secret);
+
+        $response = $this->withHeaders([
+            'x-signature' => "ts={$ts},v1={$signature}",
+            'x-request-id' => $requestId,
+        ])->postJson('/api/webhooks/mercadopago', [
+            'action' => 'payment.created',
+            'data' => [
+                'id' => $paymentId,
+                'status' => 'approved',
+                'metadata' => ['turno_id' => $turno->id],
+            ],
+        ]);
+
+        $response->assertStatus(200);
+        $this->assertEquals('reservado', $turno->fresh()->estado);
+    }
+
+    public function test_mercadopago_webhook_sends_email_fallback_when_player_has_no_phone(): void
+    {
+        $complejo = Complejo::create([
+            'nombre' => 'Complejo Aviso Mail',
+            'subdominio' => 'complejoavisomail',
+            'estado' => 'activo',
+        ]);
+
+        $cancha = Cancha::create([
+            'complejo_id' => $complejo->id,
+            'nombre' => 'Cancha Mail',
+            'deporte' => 'tenis',
+            'superficie' => 'polvo',
+            'techada' => false,
+            'precio_base' => 9000,
+            'estado' => 'activo',
+        ]);
+
+        $jugador = \App\Models\User::create([
+            'name' => 'Ana Gómez',
+            'email' => 'ana@example.com',
+            'password' => bcrypt('secret123'),
+            'telefono' => null,
+        ]);
+
+        $turno = Turno::create([
+            'complejo_id' => $complejo->id,
+            'cancha_id' => $cancha->id,
+            'cliente_id' => $jugador->id,
+            'fecha' => '2026-09-05',
+            'hora_inicio' => '19:00',
+            'hora_fin' => '20:00',
+            'precio' => 9000,
+            'estado' => 'bloqueado',
+            'es_fijo' => false,
+        ]);
+
+        $mockWp = \Mockery::mock(\App\Services\WhatsAppEvolutionService::class);
+        $mockWp->shouldReceive('enviarMensajeTexto')->never();
+        $this->app->instance(\App\Services\WhatsAppEvolutionService::class, $mockWp);
+
+        \Illuminate\Support\Facades\Mail::shouldReceive('raw')
+            ->once()
+            ->with(
+                \Mockery::on(fn ($msg) => str_contains($msg, 'Reserva Confirmada') && str_contains($msg, 'Cancha Mail')),
+                \Mockery::type('callable')
+            );
+
+        $paymentId = '99887767';
+        $requestId = 'req-mail-1';
+        $ts = time();
+        $secret = config('services.mercadopago.webhook_secret', 'test_mp_secret');
+        $signature = hash_hmac('sha256', "id:{$paymentId};request-id:{$requestId};ts:{$ts};", $secret);
+
+        $response = $this->withHeaders([
+            'x-signature' => "ts={$ts},v1={$signature}",
+            'x-request-id' => $requestId,
+        ])->postJson('/api/webhooks/mercadopago', [
+            'action' => 'payment.created',
+            'data' => [
+                'id' => $paymentId,
+                'status' => 'approved',
+                'metadata' => ['turno_id' => $turno->id],
+            ],
+        ]);
+
+        $response->assertStatus(200);
+        $this->assertEquals('reservado', $turno->fresh()->estado);
+    }
 }

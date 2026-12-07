@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class PaymentWebhookService
 {
@@ -201,6 +202,8 @@ class PaymentWebhookService
                         substr($turno->hora_inicio, 0, 5),
                         $tokenReserva
                     );
+
+                    $this->notificarConfirmacionTurnoJugador($turno, $gateway);
                 }
 
                 return [
@@ -216,5 +219,50 @@ class PaymentWebhookService
                 'message' => 'El evento de pago no contenía referencias de turno_id ni token_pago',
             ];
         });
+    }
+
+    /**
+     * Envía aviso de confirmación al jugador por WhatsApp (prioritario)
+     * o por correo electrónico si no tiene teléfono cargado.
+     */
+    protected function notificarConfirmacionTurnoJugador(Turno $turno, string $gateway): void
+    {
+        try {
+            $turno->loadMissing(['cliente', 'cancha', 'complejo']);
+
+            $telefono = trim((string) ($turno->cliente_telefono ?? $turno->cliente?->telefono ?? $turno->cliente?->phone ?? ''));
+            $email = trim((string) ($turno->cliente_email ?? $turno->cliente?->email ?? ''));
+
+            if ($telefono === '' && $email === '') {
+                return;
+            }
+
+            $complejoNombre = $turno->complejo?->nombre ?? 'el complejo';
+            $canchaNombre = $turno->cancha?->nombre ?? 'Cancha';
+            $fecha = Carbon::parse($turno->fecha)->format('d/m/Y');
+            $horaInicio = substr((string) $turno->hora_inicio, 0, 5);
+            $horaFin = substr((string) $turno->hora_fin, 0, 5);
+            $nombreJugador = $turno->cliente_nombre ?? $turno->cliente?->name ?? 'Jugador';
+
+            $mensaje = "✅ *¡Reserva Confirmada!*\n\n"
+                . "Hola {$nombreJugador}, recibimos tu pago ({$gateway}) y tu turno en *{$complejoNombre}* ya está confirmado.\n\n"
+                . "🏟️ *Cancha:* {$canchaNombre}\n"
+                . "📅 *Fecha:* {$fecha}\n"
+                . "⏰ *Horario:* {$horaInicio} a {$horaFin} hs\n\n"
+                . "¡Te esperamos!";
+
+            if ($telefono !== '') {
+                app(WhatsAppEvolutionService::class)->enviarMensajeTexto($telefono, $mensaje);
+                return;
+            }
+
+            Mail::raw(str_replace('*', '', $mensaje), function ($mail) use ($email, $complejoNombre) {
+                $mail->to($email)->subject("Reserva Confirmada - {$complejoNombre}");
+            });
+        } catch (\Throwable $e) {
+            Log::warning('Error enviando notificación de confirmación de turno al jugador: ' . $e->getMessage(), [
+                'turno_id' => $turno->id,
+            ]);
+        }
     }
 }

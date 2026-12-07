@@ -244,6 +244,11 @@ class WhatsAppEvolutionService
     public function enviarMensajeTexto(string $numero, string $texto, bool $linkPreview = false): bool
     {
         try {
+            $numero = $this->normalizarNumeroWhatsApp($numero);
+            if ($numero === '') {
+                return false;
+            }
+
             $endpoint = "{$this->baseUrl}/message/sendText/{$this->instance}";
 
             $response = Http::timeout(15)
@@ -268,6 +273,34 @@ class WhatsAppEvolutionService
             Log::warning("No se pudo conectar con Evolution API ({$this->baseUrl}): " . $e->getMessage());
             return false;
         }
+    }
+
+    /**
+     * Normaliza números argentinos para Evolution API (formato 549 + 10 dígitos).
+     */
+    protected function normalizarNumeroWhatsApp(string $numero): string
+    {
+        $soloDigitos = preg_replace('/\D+/', '', $numero) ?? '';
+        if ($soloDigitos === '') {
+            return '';
+        }
+
+        // Quitar 0 inicial si lo ingresaron con prefijo nacional (ej: 011...)
+        if (str_starts_with($soloDigitos, '0') && strlen($soloDigitos) >= 11) {
+            $soloDigitos = substr($soloDigitos, 1);
+        }
+
+        // 10 dígitos locales (ej: 1155551234) -> 5491155551234
+        if (strlen($soloDigitos) === 10) {
+            return '549' . $soloDigitos;
+        }
+
+        // 12 dígitos empezando con 54 sin el 9 (ej: 541155551234) -> 5491155551234
+        if (strlen($soloDigitos) === 12 && str_starts_with($soloDigitos, '54') && !str_starts_with($soloDigitos, '549')) {
+            return '549' . substr($soloDigitos, 2);
+        }
+
+        return $soloDigitos;
     }
 
     /**
