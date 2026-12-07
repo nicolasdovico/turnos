@@ -2711,24 +2711,24 @@ export default function GrillaHoraria({
             >
               <div>
                 <h3 className="text-sm font-bold text-amber-300 uppercase tracking-wider flex items-center gap-2">
-                  <span>⏱️</span> Turnos Retenidos en Proceso de Reserva ({visibleRetainedLocks.length})
+                  <span>⏱️</span> Reservas en Curso ({visibleRetainedLocks.length})
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Turnos bloqueados temporalmente por usuarios en checkout online o asignación en recepción
+                  Horarios apartados temporalmente por usuarios online o desde recepción
                 </p>
               </div>
               <span className="self-start sm:self-auto px-2.5 py-1 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-bold">
-                Vista Admin • Bloqueos en Tiempo Real
+                En vivo • Pendientes de confirmación
               </span>
             </div>
           ) : (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
               <div>
                 <h3 className="text-sm font-bold text-emerald-300 uppercase tracking-wider flex items-center gap-2">
-                  <span>⏱️</span> Tus Turnos Retenidos ({visibleRetainedLocks.length})
+                  <span>⏱️</span> Tu Reserva en Curso ({visibleRetainedLocks.length})
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Turnos reservados temporalmente en tu pantalla para completar checkout
+                  Tenés este horario apartado temporalmente mientras terminás de confirmar tu reserva
                 </p>
               </div>
             </div>
@@ -2767,7 +2767,7 @@ export default function GrillaHoraria({
                         </span>
                         {isMyLock ? (
                           <span className="text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                            👤 Asignación en Pantalla (Tu Mostrador)
+                            {isAdmin ? "👤 Asignación en Pantalla (Tu Mostrador)" : "👤 Tu Selección Actual"}
                           </span>
                         ) : (
                           <span className="text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 animate-pulse">
@@ -2777,7 +2777,9 @@ export default function GrillaHoraria({
                       </div>
                       <p className="text-[11px] text-slate-400">
                         {isMyLock
-                          ? "Has seleccionado este horario en el panel para asignarlo a un cliente."
+                          ? isAdmin
+                            ? "Has seleccionado este horario en el panel para asignarlo a un cliente."
+                            : "Has seleccionado este horario para completar tu reserva."
                           : "Un usuario está en el paso de checkout completando el pago/datos."}
                       </p>
                     </div>

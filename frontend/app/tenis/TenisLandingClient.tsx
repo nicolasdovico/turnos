@@ -438,7 +438,7 @@ export default function TenisLandingClient() {
         <div className="text-center max-w-3xl mx-auto mb-16">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3.5 py-1 text-xs font-bold text-emerald-400 border border-emerald-500/20 mb-3">
             <Layers className="w-3.5 h-3.5" />
-            <span>Diseñado para Clubes de Tenis</span>
+            <span>Diseñado para Complejos Deportivos y Clubes de Tenis</span>
           </span>
           <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
             Todo lo que tu complejo de tenis necesita en un solo lugar
@@ -529,7 +529,7 @@ export default function TenisLandingClient() {
             </h2>
 
             <p className="text-sm sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
-              Sumate a los clubes que ya automatizan sus canchas de polvo y cemento, eliminan los turnos caídos con señas y ofrecen reservas online 24/7.
+              Sumate a los complejos deportivos y clubes que ya automatizan sus canchas de polvo y cemento, eliminan los turnos caídos con señas y ofrecen reservas online 24/7.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">

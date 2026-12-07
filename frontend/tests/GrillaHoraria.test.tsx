@@ -1143,7 +1143,7 @@ describe("Componente Reactivo GrillaHoraria", () => {
     await waitFor(() => {
       const container = screen.getByTestId("admin-retained-locks-container");
       expect(container).toBeDefined();
-      expect(container.textContent).toContain("Turnos Retenidos en Proceso de Reserva (2)");
+      expect(container.textContent).toContain("Reservas en Curso (2)");
     });
 
     // Verificar que se listan ambos turnos retenidos con sus tiempos

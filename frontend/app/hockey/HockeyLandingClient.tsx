@@ -146,7 +146,7 @@ export default function HockeyLandingClient() {
         <div className="relative z-10 text-center max-w-4xl mx-auto space-y-6">
           <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 border border-emerald-500/30 px-4 py-1.5 text-xs font-bold text-emerald-400">
             <Sparkles className="w-4 h-4" />
-            <span>Especial para Clubes y Canchas de Hockey sobre Césped</span>
+            <span>Especial para Complejos Deportivos y Clubes de Hockey sobre Césped</span>
           </div>
 
           <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-tight">
@@ -435,7 +435,7 @@ export default function HockeyLandingClient() {
         <div className="text-center max-w-3xl mx-auto mb-16">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3.5 py-1 text-xs font-bold text-emerald-400 border border-emerald-500/20 mb-3">
             <Layers className="w-3.5 h-3.5" />
-            <span>Diseñado para Predios y Clubes de Hockey</span>
+            <span>Diseñado para Complejos Deportivos y Clubes de Hockey</span>
           </span>
           <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
             Todo lo que tu complejo de hockey necesita en un único lugar

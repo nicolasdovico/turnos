@@ -49,7 +49,7 @@ describe("Landing Page Vendedora (PortalPage)", () => {
 
     // 6. Planes & FAQ
     expect(screen.getByText(/Elegí el plan que mejor se adapte/i)).toBeDefined();
-    expect(screen.getByText("Preguntas Frecuentes de Dueños de Clubes")).toBeDefined();
+    expect(screen.getByText("Preguntas Frecuentes de Dueños de Complejos Deportivos y Clubes")).toBeDefined();
     expect(screen.getByText("¿Cómo funciona la prueba gratuita por 30 días?")).toBeDefined();
   });
 

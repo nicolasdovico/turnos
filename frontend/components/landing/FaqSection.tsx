@@ -19,7 +19,7 @@ export default function FaqSection() {
           <span>Resolvemos tus Dudas</span>
         </span>
         <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
-          Preguntas Frecuentes de Dueños de Clubes
+          Preguntas Frecuentes de Dueños de Complejos Deportivos y Clubes
         </h2>
         <p className="mt-3 text-sm sm:text-base text-slate-600">
           Todo lo que necesitás saber antes de comenzar tus 30 días de prueba gratuita.

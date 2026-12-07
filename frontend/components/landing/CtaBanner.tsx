@@ -22,7 +22,7 @@ export default function CtaBanner({ demoClubUrl }: { demoClubUrl: string }) {
           </h2>
 
           <p className="text-sm sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
-            Sumate a los clubes que ya no pierden dinero en turnos vacíos ni tiempo atendiendo mensajes a deshora. Probá todas las funciones gratis por 30 días.
+            Sumate a los complejos deportivos y clubes que ya no pierden dinero en turnos vacíos ni tiempo atendiendo mensajes a deshora. Probá todas las funciones gratis por 30 días.
           </p>
 
           <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-4">

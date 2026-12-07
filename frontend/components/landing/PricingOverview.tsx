@@ -22,7 +22,7 @@ const DEFAULT_PLANS = [
     periodo: "/mes",
     canchasBase: 2,
     precioExtra: 8,
-    desc: "Para clubes que inician y buscan digitalizar su grilla sin complicaciones.",
+    desc: "Para complejos deportivos y clubes que inician y buscan digitalizar su grilla sin complicaciones.",
     features: [
       "Motor de Reservas & Grilla en Tiempo Real",
       "Bloqueos Atómicos Anti-Sobreturno (Redis)",
@@ -57,7 +57,7 @@ const DEFAULT_PLANS = [
     periodo: "/mes",
     canchasBase: 6,
     precioExtra: 12,
-    desc: "Tecnología de punta integral para clubes de mayor escala operativa.",
+    desc: "Tecnología de punta integral para complejos deportivos y clubes de mayor escala operativa.",
     features: [
       "Todo lo incluido en el Plan Plata",
       "Mayor cupo de canchas base incluidas",
@@ -135,7 +135,7 @@ export default function PricingOverview() {
             {p.isPopular && (
               <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-emerald-500 px-4 py-1 text-[11px] font-black uppercase tracking-wider text-slate-950 shadow-md flex items-center gap-1">
                 <Sparkles className="w-3 h-3" />
-                <span>Recomendado para Clubes</span>
+                <span>Recomendado para Complejos y Clubes</span>
               </span>
             )}
 

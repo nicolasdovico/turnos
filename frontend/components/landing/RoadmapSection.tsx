@@ -81,7 +81,7 @@ export default function RoadmapSection() {
             ¿Tenés alguna necesidad puntual para tu complejo?
           </h4>
           <p className="text-xs text-slate-400 mt-0.5">
-            Escuchamos a los administradores de clubes para priorizar las herramientas más útiles de nuestro roadmap.
+            Escuchamos a los dueños y administradores de complejos deportivos y clubes para priorizar las herramientas más útiles de nuestro roadmap.
           </p>
         </div>
         <a
