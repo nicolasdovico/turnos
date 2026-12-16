@@ -98,6 +98,9 @@
 - [ ] **Configuración Descentralizada de Cobros y Canales del Club (Multi-tenant Gateways & WhatsApp Propio):**
   - **Pasarelas de Pago del Club (B2C):** Permitir a cada dueño de club configurar sus propias credenciales / Access Token de Mercado Pago (o integración OAuth / Connect), Stripe Keys, y CBU / Alias bancario propio para que las señas y pagos de reservas ingresen directamente a su cuenta bancaria/billetera.
   - **Instancia Propia de WhatsApp (Evolution API Multi-sesión):** Pantalla en el panel del club con generación de código QR para vincular el número de WhatsApp oficial del mostrador del club, permitiendo que los recordatorios y notificaciones salgan desde su propia línea telefónica.
+- [ ] **Refactorización y Modularización de `GrillaHoraria.tsx` (~5.270 líneas):**
+  - Extraer el modal de confirmación/checkout a un componente dedicado (`CheckoutReservaModal.tsx`), unificando los 3 formularios (usuario logueado, registro rápido y login) para eliminar lógica y selectores de pago duplicados/triplicados.
+  - Extraer el banner de reservas en curso y los modales de cancelación/lluvia a subcomponentes propios, manteniendo la cobertura actual de Vitest (`GrillaHoraria.test.tsx`).
 
 
 ---

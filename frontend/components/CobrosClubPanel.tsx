@@ -12,6 +12,7 @@ interface TransferenciaPendiente {
   cliente_nombre: string;
   cliente_telefono?: string | null;
   monto: number;
+  precio_total?: number;
   comprobante_url?: string | null;
   referencia?: string | null;
 }
@@ -37,6 +38,7 @@ export default function CobrosClubPanel({ subdomain, token }: CobrosClubPanelPro
   const [mpUserId, setMpUserId] = useState<string | null>(null);
   const [pendientes, setPendientes] = useState<TransferenciaPendiente[]>([]);
   const [procesandoId, setProcesandoId] = useState<number | null>(null);
+  const [montosAprobados, setMontosAprobados] = useState<Record<number, string>>({});
 
   const showToast = (type: "success" | "error", text: string) => {
     setToast({ type, text });
@@ -159,12 +161,24 @@ export default function CobrosClubPanel({ subdomain, token }: CobrosClubPanelPro
     if (!token) return;
     setProcesandoId(turnoId);
     try {
+      const turno = transferencias.find((t) => t.id === turnoId);
+      const montoEditado = montosAprobados[turnoId];
+      const montoAEnviar =
+        montoEditado !== undefined && montoEditado !== ""
+          ? Number(montoEditado)
+          : turno?.monto;
+      const bodyPayload =
+        accion === "aprobar" && montoAEnviar !== undefined
+          ? JSON.stringify({ monto_aprobado: montoAEnviar })
+          : undefined;
       const res = await fetch(`/api/clubs/${subdomain}/transferencias-pendientes/${turnoId}/${accion}`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
           "X-Tenant-ID": subdomain,
+          ...(bodyPayload ? { "Content-Type": "application/json" } : {}),
         },
+        ...(bodyPayload ? { body: bodyPayload } : {}),
       });
       if (res.ok) {
         showToast(
@@ -247,8 +261,35 @@ export default function CobrosClubPanel({ subdomain, token }: CobrosClubPanelPro
                     {t.cancha_nombre} • {t.fecha} • {t.hora_inicio} a {t.hora_fin} hs
                   </div>
                   {t.referencia && <div className="text-slate-500">Ref: {t.referencia}</div>}
+                  {t.comprobante_url && (
+                    <a
+                      href={t.comprobante_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 mt-1 px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-[11px] font-semibold transition"
+                    >
+                      📎 Ver Comprobante
+                    </a>
+                  )}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1">
+                    <span className="text-[11px] text-slate-400">Recibido $</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step="1"
+                      value={montosAprobados[t.id] ?? String(t.monto)}
+                      onChange={(e) => setMontosAprobados((prev) => ({ ...prev, [t.id]: e.target.value }))}
+                      className="w-20 bg-transparent text-xs font-bold text-white focus:outline-none"
+                      title="Monto transferido por el jugador"
+                    />
+                    {typeof t.precio_total === "number" && (
+                      <span className="text-[10px] text-slate-400 border-l border-slate-700 pl-1.5">
+                        Resta: ${Math.max(0, t.precio_total - Number(montosAprobados[t.id] ?? t.monto)).toLocaleString("es-AR")}
+                      </span>
+                    )}
+                  </div>
                   <button
                     type="button"
                     disabled={procesandoId === t.id}

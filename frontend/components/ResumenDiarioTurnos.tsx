@@ -57,6 +57,8 @@ export interface TurnoDetalle {
   consumos_buffet?: ConsumoBuffetItem[];
   estado_pago: string;
   metodo_pago: string;
+  comprobante_url?: string | null;
+  comprobante_referencia?: string | null;
   es_fijo: boolean;
   estado: string;
   motivo_cancelacion?: string | null;
@@ -1156,6 +1158,18 @@ export default function ResumenDiarioTurnos({
                                         ? "💳 Split"
                                         : "💳 Online"}
                                     </span>
+
+                                    {t.comprobante_url && (
+                                      <a
+                                        href={t.comprobante_url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title={t.comprobante_referencia ? `Ref: ${t.comprobante_referencia}` : "Ver comprobante de transferencia"}
+                                        className="text-[10px] font-bold px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 transition"
+                                      >
+                                        📎 Comprobante
+                                      </a>
+                                    )}
 
                                     {/* Paid / Pending Status & Action */}
                                     {isPenalidad ? (

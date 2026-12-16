@@ -306,6 +306,8 @@ class ClubReporteService
                     'saldo_pendiente' => $saldoPend,
                     'estado_pago' => $estadoPago,
                     'metodo_pago' => $t->metodo_pago ?? 'mostrador',
+                    'comprobante_url' => $t->comprobante_url ?? null,
+                    'comprobante_referencia' => $t->comprobante_referencia ?? null,
                     'es_fijo' => $esFijo,
                     'estado' => $t->estado ?? 'reservado',
                     'motivo_cancelacion' => $t->motivo_cancelacion,

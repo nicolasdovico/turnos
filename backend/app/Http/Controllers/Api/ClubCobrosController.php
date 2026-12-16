@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class ClubCobrosController extends Controller
 {
@@ -165,15 +166,18 @@ class ClubCobrosController extends Controller
             ->get()
             ->map(fn (Turno $t) => [
                 'id' => $t->id,
-                'fecha' => $t->fecha,
+                'fecha' => \Carbon\Carbon::parse($t->fecha)->format('d/m/Y'),
                 'hora_inicio' => substr((string) $t->hora_inicio, 0, 5),
                 'hora_fin' => substr((string) $t->hora_fin, 0, 5),
                 'cancha_nombre' => $t->cancha?->nombre ?? 'Cancha',
                 'cliente_nombre' => $t->cliente_nombre ?: ($t->cliente?->name ?? 'Cliente'),
                 'cliente_telefono' => $t->cliente_telefono ?: $t->cliente?->telefono,
-                'monto' => (float) ($t->monto_pagado > 0 ? $t->monto_pagado : $t->precio),
+                'monto' => (float) ($t->monto_transferencia_declarado > 0
+                    ? $t->monto_transferencia_declarado
+                    : ($t->monto_pagado > 0 ? $t->monto_pagado : $t->precio)),
+                'precio_total' => (float) $t->precio,
                 'comprobante_url' => $t->comprobante_url ?? null,
-                'referencia' => $t->notas ?? null,
+                'referencia' => $t->comprobante_referencia ?: ($t->notas ?? null),
             ]);
 
         return response()->json([
@@ -189,7 +193,11 @@ class ClubCobrosController extends Controller
             return response()->json(['message' => 'No autorizado o complejo no encontrado.'], 403);
         }
 
-        $turno = DB::transaction(function () use ($complejo, $turnoId) {
+        $validated = $request->validate([
+            'monto_aprobado' => 'nullable|numeric|min:0',
+        ]);
+
+        $turno = DB::transaction(function () use ($complejo, $turnoId, $validated) {
             $t = Turno::with(['cancha', 'cliente'])
                 ->where('complejo_id', $complejo->id)
                 ->where('id', $turnoId)
@@ -197,34 +205,47 @@ class ClubCobrosController extends Controller
                 ->firstOrFail();
 
             $t->estado = 'reservado';
-            $t->estado_pago = 'pagado';
-            if ((float) $t->monto_pagado <= 0) {
-                $t->monto_pagado = (float) $t->precio;
+            if (array_key_exists('monto_aprobado', $validated) && $validated['monto_aprobado'] !== null) {
+                $montoAprobado = (float) $validated['monto_aprobado'];
+            } elseif ((float) $t->monto_transferencia_declarado > 0) {
+                $montoAprobado = (float) $t->monto_transferencia_declarado;
+            } elseif ((float) $t->monto_pagado > 0) {
+                $montoAprobado = (float) $t->monto_pagado;
+            } else {
+                $montoAprobado = (float) $t->precio;
             }
+            $t->monto_pagado = $montoAprobado;
+            $t->saldo_pendiente = max(0, (float) $t->precio - $montoAprobado);
+            $t->estado_pago = $t->saldo_pendiente > 0 ? 'parcial' : 'pagado';
             $t->save();
 
             return $t;
         });
 
         $telefono = $turno->cliente_telefono ?: $turno->cliente?->telefono;
+        $nombre = $turno->cliente_nombre ?: ($turno->cliente?->name ?? 'Jugador');
+        $monto = number_format((float) $turno->monto_pagado, 0, ',', '.');
+        $fecha = \Carbon\Carbon::parse($turno->fecha)->format('d/m/Y');
+        $hora = substr((string) $turno->hora_inicio, 0, 5);
+        $cancha = $turno->cancha?->nombre ?? 'la cancha';
+        $mensaje = "¡Hola *{$nombre}*! 👋\n\n✅ Confirmamos tu transferencia de *\${$monto}* para el turno del *{$fecha}* a las *{$hora} hs* en *{$cancha}* (*{$complejo->nombre}*).\n\n¡Tu reserva ya está asegurada! 🎾⚽";
+
         if ($telefono) {
             try {
-                $tel = preg_replace('/\D+/', '', (string) $telefono);
-                if (strlen($tel) === 10) {
-                    $tel = '549' . $tel;
-                }
-                $nombre = $turno->cliente_nombre ?: ($turno->cliente?->name ?? 'Jugador');
-                $monto = number_format((float) $turno->monto_pagado, 0, ',', '.');
-                $fecha = \Carbon\Carbon::parse($turno->fecha)->format('d/m/Y');
-                $hora = substr((string) $turno->hora_inicio, 0, 5);
-                $cancha = $turno->cancha?->nombre ?? 'la cancha';
-
-                app(WhatsAppEvolutionService::class)->enviarMensajeTexto(
-                    $tel,
-                    "¡Hola *{$nombre}*! 👋\n\n✅ Confirmamos tu transferencia de *\${$monto}* para el turno del *{$fecha}* a las *{$hora} hs* en *{$cancha}* (*{$complejo->nombre}*).\n\n¡Tu reserva ya está asegurada! 🎾⚽"
-                );
+                app(WhatsAppEvolutionService::class)->enviarMensajeTexto($telefono, $mensaje);
             } catch (\Throwable $e) {
                 Log::warning('Error enviando WhatsApp de aprobación de transferencia: ' . $e->getMessage());
+            }
+        } else {
+            $email = trim((string) ($turno->cliente_email ?? $turno->cliente?->email ?? ''));
+            if ($email !== '') {
+                try {
+                    Mail::raw(str_replace('*', '', $mensaje), function ($mail) use ($email, $complejo) {
+                        $mail->to($email)->subject("Transferencia Aprobada - {$complejo->nombre}");
+                    });
+                } catch (\Throwable $e) {
+                    Log::warning('Error enviando Email de aprobación de transferencia: ' . $e->getMessage());
+                }
             }
         }
 
@@ -238,7 +259,11 @@ class ClubCobrosController extends Controller
             return response()->json(['message' => 'No autorizado o complejo no encontrado.'], 403);
         }
 
-        $turno = DB::transaction(function () use ($complejo, $turnoId) {
+        $validated = $request->validate([
+            'monto_aprobado' => 'nullable|numeric|min:0',
+        ]);
+
+        $turno = DB::transaction(function () use ($complejo, $turnoId, $validated) {
             $t = Turno::with(['cancha', 'cliente'])
                 ->where('complejo_id', $complejo->id)
                 ->where('id', $turnoId)

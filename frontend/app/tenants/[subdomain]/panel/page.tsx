@@ -448,6 +448,36 @@ export default function ClubAdminPanel() {
       : null);
 
   const [activeTab, setActiveTab] = useState<"canchas" | "resumen" | "caja" | "clientes" | "modulos" | "horarios" | "turnos-fijos" | "politicas" | "billeteras" | "config" | "facturacion" | "cobros" | "sitio-web" | "pos-buffet" | "partidos-abiertos">("canchas");
+  const [pendingTransfersCount, setPendingTransfersCount] = useState(0);
+
+  useEffect(() => {
+    if (!subdomain || !token) return;
+    let cancelled = false;
+    const fetchPendingCount = async () => {
+      try {
+        const res = await fetch(`/api/clubs/${subdomain}/transferencias-pendientes`, {
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${token}`,
+            "X-Tenant-ID": subdomain,
+          },
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!cancelled) {
+          setPendingTransfersCount(Number(json?.total ?? (Array.isArray(json?.data) ? json.data.length : 0)));
+        }
+      } catch {
+        // silent
+      }
+    };
+    fetchPendingCount();
+    const timer = setInterval(fetchPendingCount, 30000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [subdomain, token, activeTab]);
   const [subTabSitioWeb, setSubTabSitioWeb] = useState<"branding" | "paginas">("branding");
   const [openBillingPaymentModal, setOpenBillingPaymentModal] = useState(false);
   const [suscripcionAlerta, setSuscripcionAlerta] = useState<{
@@ -2826,6 +2856,11 @@ export default function ClubAdminPanel() {
             data-testid="tab-cobros"
           >
             🏦 Cobros B2C
+            {pendingTransfersCount > 0 && (
+              <span className="ml-1 px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-extrabold animate-pulse">
+                ⏳ {pendingTransfersCount}
+              </span>
+            )}
           </button>
         </div>
 

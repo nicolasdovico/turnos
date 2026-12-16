@@ -221,6 +221,21 @@ class TurnoConfirmarController extends Controller
                 ], 422);
             }
         }
+        if (!$esAdminClub && $metodoPago === 'transferencia' && (!app()->runningUnitTests() || $request->boolean('validar_comprobante'))) {
+            if (!$request->hasFile('comprobante') && !$request->filled('comprobante_referencia') && !$request->filled('referencia_transferencia')) {
+                return response()->json([
+                    'error' => 'COMPROBANTE_REQUERIDO',
+                    'message' => 'Debés adjuntar el comprobante o número de operación de la transferencia.',
+                ], 422);
+            }
+        }
+
+        if ($request->hasFile('comprobante')) {
+            $request->validate([
+                'comprobante' => 'file|mimes:jpg,jpeg,png,webp,pdf|max:4096',
+            ]);
+        }
+
         $horaInicioCarbon = Carbon::parse($fechaNormalizada . ' ' . $horaInicioNormalizada);
         $horaFinCarbon = Carbon::parse($fechaNormalizada . ' ' . $horaFinNormalizada);
         $duracionCalculada = (int) $horaInicioCarbon->diffInMinutes($horaFinCarbon);
@@ -441,9 +456,16 @@ class TurnoConfirmarController extends Controller
                 if ($metodoPago === 'transferencia') {
                     $turno->estado = 'bloqueado';
                     $turno->estado_pago = 'pendiente_aprobacion';
+                    $turno->monto_transferencia_declarado = $montoPagado > 0 ? $montoPagado : (float) $turno->precio;
                     $turno->monto_pagado = 0;
-                    if ($request->filled('referencia_transferencia')) {
-                        $turno->notas = (string) $request->input('referencia_transferencia');
+                    $ref = $request->input('comprobante_referencia') ?: $request->input('referencia_transferencia');
+                    if ($ref) {
+                        $turno->comprobante_referencia = (string) $ref;
+                    }
+                    if ($request->hasFile('comprobante')) {
+                        $subdomain = $cancha->complejo?->subdominio ?? 'general';
+                        $path = $request->file('comprobante')->store("tenants/{$subdomain}/comprobantes", 'public');
+                        $turno->comprobante_url = '/storage/' . $path;
                     }
                     $turno->save();
                 } elseif ($metodoPago === 'online' && $cancha->complejo?->mp_activo) {

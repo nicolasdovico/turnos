@@ -273,6 +273,17 @@ export default function GrillaHoraria({
   const [isFlexible, setIsFlexible] = useState<boolean>(Boolean(permiteDuracionFlexible));
   const [antiBachesInfo, setAntiBachesInfo] = useState<AntiBachesInfo | null>(null);
   const [grillaElasticaActiva, setGrillaElasticaActiva] = useState(false);
+  const [cobrosB2c, setCobrosB2c] = useState<{
+    mp_activo?: boolean;
+    transferencia_activa?: boolean;
+    banco_nombre?: string | null;
+    titular_cuenta?: string | null;
+    cbu_cvu?: string | null;
+    alias?: string | null;
+    instrucciones_transferencia?: string | null;
+  } | null>(null);
+  const [comprobanteReferencia, setComprobanteReferencia] = useState("");
+  const [comprobanteFile, setComprobanteFile] = useState<File | null>(null);
   const [slots, setSlots] = useState<Slot[]>(initialSlots || []);
   const [isComplejoCerrado, setIsComplejoCerrado] = useState<boolean>(false);
   const [isSuscripcionSuspendida, setIsSuscripcionSuspendida] = useState<boolean>(false);
@@ -983,6 +994,9 @@ export default function GrillaHoraria({
         setAntiBachesInfo(data.optimizacion_anti_baches);
       }
       setGrillaElasticaActiva(Boolean(data.grilla_elastica));
+      if (data.cobros_b2c) {
+        setCobrosB2c(data.cobros_b2c);
+      }
       if (data.porcentaje_sena !== undefined && !isNaN(Number(data.porcentaje_sena))) {
         setClubPorcentajeSena(Number(data.porcentaje_sena));
       } else if (data.data?.porcentaje_sena !== undefined && !isNaN(Number(data.data.porcentaje_sena))) {
@@ -2370,26 +2384,51 @@ export default function GrillaHoraria({
         new URLSearchParams(window.location.search).get("ref") === "marketplace"
       );
 
+      const effectiveMetodoPago = overrideMetodoPago || (modalidadCobro === "ninguno" ? "pendiente" : metodoPago);
+      if (!isAdmin && effectiveMetodoPago === "transferencia" && !comprobanteFile && !comprobanteReferencia.trim()) {
+        addToast("error", "Debés adjuntar el comprobante o ingresar el N° de operación de la transferencia.");
+        setIsConfirming(false);
+        return;
+      }
+
+      const payloadObj: Record<string, any> = {
+        cancha_id: activeLock.canchaId,
+        fecha: activeLock.fecha,
+        hora_inicio: activeLock.horaInicio,
+        hora_fin: activeLock.horaFin,
+        precio: activeLock.precio,
+        token_reserva: activeLock.tokenReserva,
+        cliente_nombre: targetNombre || undefined,
+        cliente_telefono: targetTelefono || undefined,
+        cliente_email: isAdmin ? (clienteEmail.trim() || undefined) : (authEmail.trim() || currentUser?.email || undefined),
+        codigo_otp: (isAdmin && deskOtpStep === "otp" && deskOtpCode.trim().length === 6) ? deskOtpCode.trim() : undefined,
+        metodo_pago: effectiveMetodoPago,
+        aplicar_credito_wallet: useWalletCredit,
+        modalidad_pago: modalidadCobro,
+        pago_completo: modalidadCobro === "total",
+        origen: isMarketplaceOrigin ? "marketplace" : "directo",
+        comprobante_referencia: comprobanteReferencia.trim() || undefined,
+      };
+
+      let requestBody: BodyInit;
+      if (comprobanteFile) {
+        delete headers["Content-Type"];
+        const fd = new FormData();
+        Object.entries(payloadObj).forEach(([k, v]) => {
+          if (v !== undefined && v !== null) {
+            fd.append(k, typeof v === "boolean" ? (v ? "1" : "0") : String(v));
+          }
+        });
+        fd.append("comprobante", comprobanteFile);
+        requestBody = fd;
+      } else {
+        requestBody = JSON.stringify(payloadObj);
+      }
+
       const res = await fetch(`${apiUrl}/turnos/confirmar`, {
         method: "POST",
         headers,
-        body: JSON.stringify({
-          cancha_id: activeLock.canchaId,
-          fecha: activeLock.fecha,
-          hora_inicio: activeLock.horaInicio,
-          hora_fin: activeLock.horaFin,
-          precio: activeLock.precio,
-          token_reserva: activeLock.tokenReserva,
-          cliente_nombre: targetNombre || undefined,
-          cliente_telefono: targetTelefono || undefined,
-          cliente_email: isAdmin ? (clienteEmail.trim() || undefined) : (authEmail.trim() || currentUser?.email || undefined),
-          codigo_otp: (isAdmin && deskOtpStep === "otp" && deskOtpCode.trim().length === 6) ? deskOtpCode.trim() : undefined,
-          metodo_pago: overrideMetodoPago || (modalidadCobro === "ninguno" ? "pendiente" : metodoPago),
-          aplicar_credito_wallet: useWalletCredit,
-          modalidad_pago: modalidadCobro,
-          pago_completo: modalidadCobro === "total",
-          origen: isMarketplaceOrigin ? "marketplace" : "directo",
-        }),
+        body: requestBody,
       });
 
       const data = await res.json();
@@ -3109,29 +3148,60 @@ export default function GrillaHoraria({
                         slot.estado_pago === "completado";
                       const isSenado =
                         !isPagado &&
-                        (slot.estado_pago === "senado" || slot.estado_pago === "sena_pagada");
+                        (slot.estado_pago === "senado" ||
+                          slot.estado_pago === "sena_pagada" ||
+                          slot.estado_pago === "parcial");
+                      const isPendienteAprobacion = slot.estado_pago === "pendiente_aprobacion";
 
                       return (
                         <div
                           key={slot.hora_inicio}
                           data-testid={`client-own-slot-${slot.hora_inicio}`}
-                          className="relative flex flex-col justify-between p-3.5 sm:p-4 rounded-2xl border text-left transition-all duration-200 bg-emerald-950/40 border-emerald-500/60 ring-1 ring-emerald-500/40 text-white shadow-sm"
+                          className={`relative flex flex-col justify-between p-3.5 sm:p-4 rounded-2xl border text-left transition-all duration-200 text-white shadow-sm ${
+                            isPendienteAprobacion
+                              ? "bg-amber-950/30 border-amber-500/60 ring-1 ring-amber-500/40"
+                              : "bg-emerald-950/40 border-emerald-500/60 ring-1 ring-emerald-500/40"
+                          }`}
                           aria-label={`Turno ${slot.hora_inicio} a ${slot.hora_fin} Tu Reserva`}
                         >
                           <div className="flex items-center justify-between gap-2 w-full">
                             <span className="font-mono text-base sm:text-lg font-extrabold tracking-tight text-white shrink-0">
                               {slot.hora_inicio}
                             </span>
-                            <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                            <span
+                              className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full border flex items-center gap-1 ${
+                                isPendienteAprobacion
+                                  ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                                  : "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                              }`}
+                            >
+                              {isPendienteAprobacion ? (
+                                <Clock className="w-3 h-3 text-amber-400" />
+                              ) : (
+                                <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                              )}
                               <span>Tu Reserva</span>
                             </span>
                           </div>
 
-                          <div className="mt-2.5 pt-2 border-t border-emerald-500/20 flex justify-between items-center w-full">
+                          <div
+                            className={`mt-2.5 pt-2 border-t flex justify-between items-center w-full ${
+                              isPendienteAprobacion ? "border-amber-500/20" : "border-emerald-500/20"
+                            }`}
+                          >
                             <span className="text-xs text-slate-400 font-medium">hasta {slot.hora_fin}</span>
-                            <span className="text-[11px] font-bold text-emerald-400 flex items-center gap-1">
-                              {isPagado ? "✓ 100% Abonado" : isSenado ? "✓ Seña Abonada" : "✓ Confirmado"}
+                            <span
+                              className={`text-[11px] font-bold flex items-center gap-1 ${
+                                isPendienteAprobacion ? "text-amber-400" : "text-emerald-400"
+                              }`}
+                            >
+                              {isPendienteAprobacion
+                                ? "⏳ Pendiente de aprobación"
+                                : isPagado
+                                  ? "✓ 100% Abonado"
+                                  : isSenado
+                                    ? "✓ Seña Abonada"
+                                    : "✓ Confirmado"}
                             </span>
                           </div>
                         </div>
@@ -4846,9 +4916,58 @@ export default function GrillaHoraria({
                       className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-xs text-white focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                     >
                       <option value="online">💳 Mercado Pago / Tarjeta Online</option>
-                      <option value="transferencia">📲 Transferencia Bancaria</option>
+                      {Boolean(cobrosB2c?.transferencia_activa && (cobrosB2c?.cbu_cvu || cobrosB2c?.alias)) && (
+                        <option value="transferencia">📲 Transferencia Bancaria</option>
+                      )}
                     </select>
                   </div>
+                  {metodoPago === "transferencia" && (
+                    <div className="rounded-xl bg-slate-950/90 border border-emerald-500/30 p-3.5 space-y-2 text-xs">
+                      <p className="font-bold text-emerald-300 flex items-center gap-1.5">
+                        🏦 Datos Bancarios del Complejo
+                      </p>
+                      {cobrosB2c?.transferencia_activa ? (
+                        <div className="space-y-1 text-slate-300 text-[11px]">
+                          {cobrosB2c.banco_nombre && <p><span className="text-slate-400">Banco:</span> {cobrosB2c.banco_nombre}</p>}
+                          {cobrosB2c.titular_cuenta && <p><span className="text-slate-400">Titular:</span> {cobrosB2c.titular_cuenta}</p>}
+                          {cobrosB2c.cbu_cvu && <p><span className="text-slate-400">CBU / CVU:</span> <span className="font-mono text-white select-all">{cobrosB2c.cbu_cvu}</span></p>}
+                          {cobrosB2c.alias && <p><span className="text-slate-400">Alias:</span> <span className="font-mono text-white select-all">{cobrosB2c.alias}</span></p>}
+                          {cobrosB2c.instrucciones_transferencia && (
+                            <p className="text-amber-300/90 pt-1">{cobrosB2c.instrucciones_transferencia}</p>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-amber-300">
+                          El complejo aún no cargó sus datos bancarios para transferencia.
+                        </p>
+                      )}
+                      <div className="pt-1 space-y-2">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                            Adjuntar Comprobante (Imagen o PDF) *
+                          </label>
+                          <input
+                            type="file"
+                            accept="image/*,application/pdf"
+                            onChange={(e) => setComprobanteFile(e.target.files?.[0] ?? null)}
+                            className="w-full text-[11px] text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-emerald-600/20 file:text-emerald-300 hover:file:bg-emerald-600/30 cursor-pointer"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                            N° de Comprobante / Referencia {comprobanteFile ? "(opcional)" : "*"}
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Ej. N° de operación o titular que transfiere"
+                            value={comprobanteReferencia}
+                            onChange={(e) => setComprobanteReferencia(e.target.value)}
+                            className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </>
               ) : (
                 /* CASE 3: Unauthenticated Visitor -> Model A Register or Login */
@@ -5081,9 +5200,54 @@ export default function GrillaHoraria({
                             className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-xs text-white focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                           >
                             <option value="online">💳 Mercado Pago / Tarjeta Online</option>
-                            <option value="transferencia">📲 Transferencia Bancaria</option>
+                            {Boolean(cobrosB2c?.transferencia_activa && (cobrosB2c?.cbu_cvu || cobrosB2c?.alias)) && (
+                              <option value="transferencia">📲 Transferencia Bancaria</option>
+                            )}
                           </select>
                         </div>
+                        {metodoPago === "transferencia" && (
+                          <div className="rounded-xl bg-slate-950/90 border border-emerald-500/30 p-3.5 space-y-2 text-xs">
+                            <p className="font-bold text-emerald-300 flex items-center gap-1.5">
+                              🏦 Datos Bancarios del Complejo
+                            </p>
+                            {cobrosB2c?.transferencia_activa && (
+                              <div className="space-y-1 text-slate-300 text-[11px]">
+                                {cobrosB2c.banco_nombre && <p><span className="text-slate-400">Banco:</span> {cobrosB2c.banco_nombre}</p>}
+                                {cobrosB2c.titular_cuenta && <p><span className="text-slate-400">Titular:</span> {cobrosB2c.titular_cuenta}</p>}
+                                {cobrosB2c.cbu_cvu && <p><span className="text-slate-400">CBU / CVU:</span> <span className="font-mono text-white select-all">{cobrosB2c.cbu_cvu}</span></p>}
+                                {cobrosB2c.alias && <p><span className="text-slate-400">Alias:</span> <span className="font-mono text-white select-all">{cobrosB2c.alias}</span></p>}
+                                {cobrosB2c.instrucciones_transferencia && (
+                                  <p className="text-amber-300/90 pt-1">{cobrosB2c.instrucciones_transferencia}</p>
+                                )}
+                              </div>
+                            )}
+                            <div className="pt-1 space-y-2">
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                                  Adjuntar Comprobante (Imagen o PDF) *
+                                </label>
+                                <input
+                                  type="file"
+                                  accept="image/*,application/pdf"
+                                  onChange={(e) => setComprobanteFile(e.target.files?.[0] ?? null)}
+                                  className="w-full text-[11px] text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-emerald-600/20 file:text-emerald-300 hover:file:bg-emerald-600/30 cursor-pointer"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                                  N° de Comprobante / Referencia {comprobanteFile ? "(opcional)" : "*"}
+                                </label>
+                                <input
+                                  type="text"
+                                  placeholder="Ej. N° de operación o titular que transfiere"
+                                  value={comprobanteReferencia}
+                                  onChange={(e) => setComprobanteReferencia(e.target.value)}
+                                  className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        )}
                       </>
                     )
                   ) : (
@@ -5143,9 +5307,59 @@ export default function GrillaHoraria({
                           className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-xs text-white focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                         >
                           <option value="online">💳 Mercado Pago / Tarjeta Online</option>
-                          <option value="transferencia">📲 Transferencia Bancaria</option>
+                          {Boolean(cobrosB2c?.transferencia_activa && (cobrosB2c?.cbu_cvu || cobrosB2c?.alias)) && (
+                            <option value="transferencia">📲 Transferencia Bancaria</option>
+                          )}
                         </select>
                       </div>
+
+                      {metodoPago === "transferencia" && (
+                        <div className="rounded-xl bg-slate-950/90 border border-emerald-500/30 p-3.5 space-y-2 text-xs">
+                          <p className="font-bold text-emerald-300 flex items-center gap-1.5">
+                            🏦 Datos Bancarios del Complejo
+                          </p>
+                          {cobrosB2c?.transferencia_activa ? (
+                            <div className="space-y-1 text-slate-300 text-[11px]">
+                              {cobrosB2c.banco_nombre && <p><span className="text-slate-400">Banco:</span> {cobrosB2c.banco_nombre}</p>}
+                              {cobrosB2c.titular_cuenta && <p><span className="text-slate-400">Titular:</span> {cobrosB2c.titular_cuenta}</p>}
+                              {cobrosB2c.cbu_cvu && <p><span className="text-slate-400">CBU / CVU:</span> <span className="font-mono text-white select-all">{cobrosB2c.cbu_cvu}</span></p>}
+                              {cobrosB2c.alias && <p><span className="text-slate-400">Alias:</span> <span className="font-mono text-white select-all">{cobrosB2c.alias}</span></p>}
+                              {cobrosB2c.instrucciones_transferencia && (
+                                <p className="text-amber-300/90 pt-1">{cobrosB2c.instrucciones_transferencia}</p>
+                              )}
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-amber-300">
+                              El complejo aún no cargó sus datos bancarios para transferencia.
+                            </p>
+                          )}
+                          <div className="pt-1 space-y-2">
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                                Adjuntar Comprobante (Imagen o PDF) *
+                              </label>
+                              <input
+                                type="file"
+                                accept="image/*,application/pdf"
+                                onChange={(e) => setComprobanteFile(e.target.files?.[0] ?? null)}
+                                className="w-full text-[11px] text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-emerald-600/20 file:text-emerald-300 hover:file:bg-emerald-600/30 cursor-pointer"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                                N° de Comprobante / Referencia {comprobanteFile ? "(opcional)" : "*"}
+                              </label>
+                              <input
+                                type="text"
+                                placeholder="Ej. N° de operación o titular que transfiere"
+                                value={comprobanteReferencia}
+                                onChange={(e) => setComprobanteReferencia(e.target.value)}
+                                className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </>
                   )}
                 </>
@@ -5186,7 +5400,8 @@ export default function GrillaHoraria({
                   disabled={
                     isConfirming ||
                     (authMode === "register" && registrationStep === "otp" && otpCode.length !== 6) ||
-                    (isAdmin && deskOtpStep === "otp" && deskOtpCode.length !== 6)
+                    (isAdmin && deskOtpStep === "otp" && deskOtpCode.length !== 6) ||
+                    (!isAdmin && metodoPago === "transferencia" && !comprobanteFile && !comprobanteReferencia.trim())
                   }
                   className="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-600/30 transition disabled:opacity-50 flex items-center justify-center gap-1.5"
                 >

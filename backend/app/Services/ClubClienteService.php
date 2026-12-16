@@ -415,6 +415,8 @@ class ClubClienteService
                 'estado' => $t->estado,
                 'estado_pago' => $t->estado_pago,
                 'metodo_pago' => $t->metodo_pago,
+                'comprobante_url' => $t->comprobante_url ?? null,
+                'comprobante_referencia' => $t->comprobante_referencia ?? null,
                 'es_fijo' => (bool) $t->es_fijo,
                 'es_futuro' => $esFuturo,
                 'motivo_cancelacion' => $t->motivo_cancelacion,
