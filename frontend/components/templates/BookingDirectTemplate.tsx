@@ -282,6 +282,7 @@ export default function BookingDirectTemplate({
                   <GrillaHoraria
                     key={`${selectedCancha.id}-${selectedCancha.duracion_minutos}-${selectedCancha.permite_duracion_flexible}-${user ? user.id : "anon"}`}
                     canchaId={selectedCancha.id}
+                    onSelectCanchaId={onSelectCanchaId}
                     canchaNombre={selectedCancha.nombre}
                     deporte={selectedCancha.deporte}
                     subdomain={subdomain}

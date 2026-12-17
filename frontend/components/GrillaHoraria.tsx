@@ -39,6 +39,7 @@ export interface Slot {
 
 export interface GrillaHorariaProps {
   canchaId: number;
+  onSelectCanchaId?: (id: number) => void;
   canchaNombre?: string;
   deporte?: string;
   subdomain?: string;
@@ -248,6 +249,7 @@ export const getAuthToken = (explicitToken?: string | null): string | null => {
 
 export default function GrillaHoraria({
   canchaId,
+  onSelectCanchaId,
   canchaNombre = "Cancha 1",
   deporte = "padel",
   subdomain,
@@ -320,8 +322,55 @@ export default function GrillaHoraria({
   >(new Map());
 
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState<boolean>(false);
+  const [checkoutStep, setCheckoutStep] = useState<1 | 2>(1);
+  const autoOpenedForUserRef = useRef<number | null>(null);
   const [isConfirming, setIsConfirming] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+
+  useEffect(() => {
+    if (!currentUser || isAdmin) {
+      if (!currentUser) autoOpenedForUserRef.current = null;
+      return;
+    }
+    if (isConfirmModalOpen || autoOpenedForUserRef.current === currentUser.id) {
+      return;
+    }
+
+    try {
+      const rawPending = localStorage.getItem(`pending_lock_${subdomain}`);
+      if (rawPending) {
+        const parsed = JSON.parse(rawPending) as ActiveLock & { userId?: number; autoFocused?: boolean };
+        const userMatches = !parsed?.userId || parsed.userId === currentUser.id;
+        if (parsed && parsed.expiresAt > Date.now() && userMatches) {
+          autoOpenedForUserRef.current = currentUser.id;
+          if (!parsed.autoFocused) {
+            if (parsed.canchaId && parsed.canchaId !== canchaId) {
+              onSelectCanchaId?.(parsed.canchaId);
+            }
+            if (parsed.fecha && parsed.fecha !== fecha) {
+              setFecha(parsed.fecha);
+            }
+            try {
+              localStorage.setItem(
+                `pending_lock_${subdomain}`,
+                JSON.stringify({ ...parsed, autoFocused: true })
+              );
+            } catch {
+              // ignore storage errors
+            }
+          }
+          setActiveLock(parsed);
+          setRemainingSeconds(Math.max(1, Math.floor((parsed.expiresAt - Date.now()) / 1000)));
+          setCheckoutStep(2);
+          return;
+        } else {
+          localStorage.removeItem(`pending_lock_${subdomain}`);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [currentUser, isAdmin, isConfirmModalOpen, subdomain, canchaId, fecha]);
   const [authMode, setAuthMode] = useState<"register" | "login">("register");
   const [authEmail, setAuthEmail] = useState<string>("");
   const [authPassword, setAuthPassword] = useState<string>("");
@@ -637,6 +686,17 @@ export default function GrillaHoraria({
         setWalletBalance(0);
         setConfirmedTurnos([]);
         setActiveLock(null);
+      try {
+        const rawPending = localStorage.getItem(`pending_lock_${subdomain}`);
+        if (rawPending) {
+          const parsedPending = JSON.parse(rawPending);
+          if (parsedPending?.userId) {
+            localStorage.removeItem(`pending_lock_${subdomain}`);
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
         setMyLockedSlots({});
         if (typeof window !== "undefined") {
           try {
@@ -1063,9 +1123,14 @@ export default function GrillaHoraria({
         return prev;
       });
 
-      // Clear activeLock if it matches an occupied slot
+      // Clear activeLock if it matches an occupied slot on the same cancha and fecha
       setActiveLock((curr) => {
-        if (curr && curr.fecha === targetFecha && occupiedStartTimes.has(curr.horaInicio)) {
+        if (
+          curr &&
+          curr.fecha === targetFecha &&
+          (!curr.canchaId || curr.canchaId === canchaId) &&
+          occupiedStartTimes.has(curr.horaInicio)
+        ) {
           return null;
         }
         return curr;
@@ -1595,10 +1660,32 @@ export default function GrillaHoraria({
 
       if (activeLock && activeLock.horaInicio === horaInicio && (activeLock.canchaId === targetCanchaId || !activeLock.canchaId)) {
         setActiveLock(null);
+      try {
+        const rawPending = localStorage.getItem(`pending_lock_${subdomain}`);
+        if (rawPending) {
+          const parsedPending = JSON.parse(rawPending);
+          if (parsedPending?.userId) {
+            localStorage.removeItem(`pending_lock_${subdomain}`);
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
         resetDeskForm();
       }
 
       setTurnosRetenidos((prev) => prev.filter((r) => r.hora_inicio !== horaInicio));
+      try {
+        const rawPending = localStorage.getItem(`pending_lock_${subdomain}`);
+        if (rawPending) {
+          const parsedPending = JSON.parse(rawPending);
+          if (parsedPending?.userId) {
+            localStorage.removeItem(`pending_lock_${subdomain}`);
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
 
       await fetch(`${apiUrl}/turnos/liberar-bloqueo`, {
         method: "POST",
@@ -1637,6 +1724,17 @@ export default function GrillaHoraria({
       setRemainingSeconds(Math.max(0, Math.floor((latest.expiresAt - Date.now()) / 1000)));
     } else {
       setActiveLock(null);
+      try {
+        const rawPending = localStorage.getItem(`pending_lock_${subdomain}`);
+        if (rawPending) {
+          const parsedPending = JSON.parse(rawPending);
+          if (parsedPending?.userId) {
+            localStorage.removeItem(`pending_lock_${subdomain}`);
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
       setRemainingSeconds(0);
     }
   }, [canchaId, fecha, subdomain]);
@@ -1798,6 +1896,17 @@ export default function GrillaHoraria({
         setRemainingSeconds(secondsLeft);
         if (secondsLeft <= 0) {
           setActiveLock(null);
+      try {
+        const rawPending = localStorage.getItem(`pending_lock_${subdomain}`);
+        if (rawPending) {
+          const parsedPending = JSON.parse(rawPending);
+          if (parsedPending?.userId) {
+            localStorage.removeItem(`pending_lock_${subdomain}`);
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
           addToast("warning", "El tiempo de retención del turno ha expirado. Selecciona el turno nuevamente.");
           fetchDisponibilidad(fecha, duracion);
         }
@@ -1936,10 +2045,33 @@ export default function GrillaHoraria({
   }, [turnosRetenidos, turnosOcupados, confirmedTurnos, activeLock, myLockedSlots, remainingSeconds, canchaNombre, fecha, duracion]);
 
   const visibleRetainedLocks = useMemo(() => {
-    return isAdmin
-      ? allAdminRetainedLocks
-      : allAdminRetainedLocks.filter((l) => l.is_mine);
-  }, [isAdmin, allAdminRetainedLocks]);
+    if (isAdmin) return allAdminRetainedLocks;
+    const mine = allAdminRetainedLocks.filter((l) => l.is_mine);
+    if (activeLock && remainingSeconds > 0) {
+      const alreadyIncluded = mine.some(
+        (l) =>
+          l.hora_inicio === activeLock.horaInicio &&
+          (l.cancha_id ?? activeLock.canchaId) === activeLock.canchaId &&
+          (l.fecha ?? activeLock.fecha) === activeLock.fecha
+      );
+      if (!alreadyIncluded) {
+        mine.push({
+          id: `active_${activeLock.tokenReserva}`,
+          hora_inicio: activeLock.horaInicio,
+          hora_fin: activeLock.horaFin,
+          cancha_id: activeLock.canchaId,
+          cancha_nombre: (activeLock as any).canchaNombre || canchaNombre,
+          fecha: activeLock.fecha,
+          token_reserva: activeLock.tokenReserva,
+          ttl_segundos: remainingSeconds,
+          ttl_restante: remainingSeconds,
+          remainingSeconds: remainingSeconds,
+          is_mine: true,
+        });
+      }
+    }
+    return mine;
+  }, [isAdmin, allAdminRetainedLocks, activeLock, remainingSeconds, canchaId, fecha]);
 
   const clientConfirmedTurnos = useMemo(() => {
     if (isAdmin) return [];
@@ -2036,6 +2168,17 @@ export default function GrillaHoraria({
       addToast("warning", "No se pueden seleccionar fechas del pasado.");
       setFecha(today);
       setActiveLock(null);
+      try {
+        const rawPending = localStorage.getItem(`pending_lock_${subdomain}`);
+        if (rawPending) {
+          const parsedPending = JSON.parse(rawPending);
+          if (parsedPending?.userId) {
+            localStorage.removeItem(`pending_lock_${subdomain}`);
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
       fetchDisponibilidad(today);
       return;
     }
@@ -2055,7 +2198,11 @@ export default function GrillaHoraria({
       addToast("warning", "Este horario ya ha pasado y no puede asignarse.");
       return;
     }
-    if (activeLock && activeLock.horaInicio === slot.hora_inicio) return;
+    if (activeLock && activeLock.horaInicio === slot.hora_inicio && activeLock.canchaId === canchaId && activeLock.fecha === fecha) return;
+    if (!isAdmin && activeLock && activeLock.expiresAt > Date.now()) {
+      addToast("warning", "Ya tenés una reserva en curso. Confirmala o cancelala antes de seleccionar otro horario.");
+      return;
+    }
 
     resetDeskForm();
     setLockingSlot(slot.hora_inicio);
@@ -2102,6 +2249,7 @@ export default function GrillaHoraria({
 
       const newLock: ActiveLock = {
         canchaId,
+        canchaNombre,
         fecha,
         horaInicio: slot.hora_inicio,
         horaFin: slot.hora_fin,
@@ -2120,6 +2268,11 @@ export default function GrillaHoraria({
 
       setActiveLock(newLock);
       setRemainingSeconds(ttl);
+      try {
+        localStorage.setItem(`pending_lock_${subdomain}`, JSON.stringify(newLock));
+      } catch {
+        // ignore storage errors
+      }
       setMyLockedSlots((prev) => {
         const updated = {
           ...prev,
@@ -2487,6 +2640,17 @@ export default function GrillaHoraria({
         });
       }
       setActiveLock(null);
+      try {
+        const rawPending = localStorage.getItem(`pending_lock_${subdomain}`);
+        if (rawPending) {
+          const parsedPending = JSON.parse(rawPending);
+          if (parsedPending?.userId) {
+            localStorage.removeItem(`pending_lock_${subdomain}`);
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
       setIsConfirmModalOpen(false);
       setRegistrationStep("form");
       setOtpCode("");
@@ -2680,6 +2844,17 @@ export default function GrillaHoraria({
                   onClick={() => {
                     setDuracion(opt.mins);
                     setActiveLock(null);
+      try {
+        const rawPending = localStorage.getItem(`pending_lock_${subdomain}`);
+        if (rawPending) {
+          const parsedPending = JSON.parse(rawPending);
+          if (parsedPending?.userId) {
+            localStorage.removeItem(`pending_lock_${subdomain}`);
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
                     fetchDisponibilidad(fecha, opt.mins);
                   }}
                   className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 ${
@@ -2776,7 +2951,7 @@ export default function GrillaHoraria({
           <div className="flex flex-col gap-2.5">
             {visibleRetainedLocks.map((lock) => {
               const isMyLock = Boolean(lock.is_mine || (activeLock && activeLock.horaInicio === lock.hora_inicio));
-              const currentTtl = lock.ttl_segundos;
+              const currentTtl = Number(lock.ttl_segundos ?? lock.ttl_restante ?? lock.remainingSeconds ?? remainingSeconds ?? 0);
 
               return (
                 <div
@@ -2804,6 +2979,11 @@ export default function GrillaHoraria({
                         <span className="font-mono text-sm font-extrabold text-white">
                           ⏰ {lock.hora_inicio} - {lock.hora_fin} hs
                         </span>
+                        {(lock.cancha_nombre || canchaNombre) && (
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-200 border border-slate-700">
+                            🏟️ {lock.cancha_nombre || canchaNombre}
+                          </span>
+                        )}
                         {isMyLock ? (
                           <span className="text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                             {isAdmin ? "👤 Asignación en Pantalla (Tu Mostrador)" : "👤 Tu Selección Actual"}
@@ -2867,6 +3047,9 @@ export default function GrillaHoraria({
                             onConfirmSuccess(selectedLock);
                           }
                           resetDeskForm();
+                          if (currentUser && !isAdmin) {
+                            setCheckoutStep(2);
+                          }
                           setIsConfirmModalOpen(true);
                         }}
                         className="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-bold hover:bg-emerald-400 text-xs transition shadow flex items-center gap-1"
@@ -4311,6 +4494,7 @@ export default function GrillaHoraria({
                   onClick={() => {
                     setIsConfirmModalOpen(false);
                     setShowAuthPassword(false);
+                    setCheckoutStep(1);
                     resetDeskForm();
                   }}
                   className="text-slate-400 hover:text-white transition rounded-lg p-1 text-base font-bold"
@@ -4319,22 +4503,48 @@ export default function GrillaHoraria({
                 </button>
               </div>
 
+              {!isAdmin && !currentUser && (
+                <div className="flex items-center gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutStep(1)}
+                    className={`flex-1 py-1.5 px-3 rounded-xl font-bold border transition ${
+                      checkoutStep === 1
+                        ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-300"
+                        : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    1. Tus datos
+                  </button>
+                  <span className="text-slate-600">→</span>
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutStep(2)}
+                    className={`flex-1 py-1.5 px-3 rounded-xl font-bold border transition ${
+                      checkoutStep === 2
+                        ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-300"
+                        : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    2. Pago y confirmación
+                  </button>
+                </div>
+              )}
+
               {/* Turno Summary Card with Seña Breakdown */}
               <div className="rounded-2xl bg-slate-950 border border-slate-800 p-4 space-y-3">
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="text-slate-400">Cancha:</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-bold text-white capitalize">
-                      {canchaNombre} ({deporte})
+                      {canchaNombre} <span className="text-slate-400 font-normal">({deporte})</span>
                     </span>
-                  </div>
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="text-slate-400">Fecha & Horario:</span>
                     <span className="font-bold text-emerald-400">
-                      {formatFechaDDMMAAAA(activeLock.fecha)} • {activeLock.horaInicio} a {activeLock.horaFin} hs
+                      {formatFechaDDMMAAAA(activeLock.fecha)} • {activeLock.horaInicio}–{activeLock.horaFin} hs
                     </span>
                   </div>
 
-                  {/* Selector ¿Cuánto se cobra ahora? */}
+                  {/* Selector ¿Cuánto se cobra ahora? (oculto en Paso 1 de usuario no logueado) */}
+                  {(!(!isAdmin && !currentUser && checkoutStep === 1)) && (
+                  <>
                   {isAdmin ? (
                     <div className="pt-2 border-t border-slate-800/80 space-y-2">
                       <label className="block text-xs font-bold text-slate-300">
@@ -4603,6 +4813,8 @@ export default function GrillaHoraria({
                     <p className="text-[10px] text-slate-400">
                       ⏳ Al ir a Mercado Pago, tenés <span className="text-amber-300 font-semibold">15 minutos</span> para completar el pago antes de que el horario se libere automáticamente.
                     </p>
+                  )}
+                  </>
                   )}
                 </div>
 
@@ -5421,6 +5633,8 @@ export default function GrillaHoraria({
                     ? registrationStep === "otp"
                       ? `✓ Verificar & Confirmar (${formatPrecio(montoFinalAPagar)})`
                       : "✨ Continuar (Paso 1/2)"
+                    : checkoutStep === 1
+                    ? "🔑 Ingresar y Continuar"
                     : `🔑 Ingresar & Confirmar (${formatPrecio(montoFinalAPagar)})`}
                 </button>
               </div>

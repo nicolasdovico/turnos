@@ -3215,6 +3215,88 @@ describe("Componente Reactivo GrillaHoraria", () => {
     expect(passInputLogin.type).toBe("password");
     expect(toggleBtnLogin.getAttribute("aria-label")).toBe("Ver contraseña");
   });
+
+  it("restaura el turno bloqueado de otra cancha y fecha post-login, mantiene la píldora al navegar y abre el modal en Paso 2", async () => {
+    const tomorrow = "2026-09-02";
+    const today = "2026-09-01";
+
+    (global.fetch as any).mockImplementation(async (url: string) => {
+      if (typeof url === "string" && url.includes("/auth/me")) {
+        return {
+          ok: true,
+          json: async () => ({
+            user: { id: 55, name: "Jugador Test", email: "jugador@test.com", rol: "cliente" },
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          slots_disponibles: [],
+          turnos_ocupados: [],
+          turnos_retenidos: [],
+        }),
+      };
+    });
+
+    localStorage.setItem(
+      "saas_user",
+      JSON.stringify({ id: 55, name: "Jugador Test", email: "jugador@test.com", rol: "cliente" })
+    );
+    localStorage.setItem("saas_token", "token-jugador-55");
+    localStorage.setItem(
+      "pending_lock_demo-club",
+      JSON.stringify({
+        canchaId: 2,
+        fecha: tomorrow,
+        horaInicio: "09:00",
+        horaFin: "10:00",
+        tokenReserva: "uuid-lock-cancha-2",
+        ttlSeconds: 580,
+        expiresAt: Date.now() + 580 * 1000,
+        precio: 15000,
+        duracionMinutos: 60,
+      })
+    );
+
+    render(
+      <GrillaHoraria
+        subdomain="demo-club"
+        canchaId={1}
+        canchaNombre="Cancha 1"
+        deporte="padel"
+        token="token-jugador-55"
+      />
+    );
+
+    await act(async () => {
+      vi.advanceTimersByTime(100);
+    });
+
+    // 1. La píldora Tu Reserva en Curso (1) aparece con horario y contador válido (sin NaN:NaN)
+    const banner = await screen.findByTestId("active-lock-banner");
+    expect(banner.textContent).toContain("Tu Reserva en Curso (1)");
+    expect(banner.textContent).toContain("09:00 - 10:00 hs");
+    const timer = screen.getByTestId("countdown-timer");
+    expect(timer.textContent).toMatch(/^\d{2}:\d{2}$/);
+    expect(timer.textContent).not.toContain("NaN");
+
+    // 2. El foco automático seleccionó la fecha de mañana (2026-09-02)
+    const fechaInput = screen.getByLabelText(/Fecha/i) as HTMLInputElement;
+    expect(fechaInput.value).toBe(tomorrow);
+
+    // 3. Cambiar manualmente a la fecha de hoy: la píldora debe seguir visible
+    fireEvent.change(fechaInput, { target: { value: today } });
+
+    expect(screen.getByTestId("active-lock-banner")).toBeTruthy();
+    expect(screen.getByTestId("countdown-timer").textContent).toMatch(/^\d{2}:\d{2}$/);
+
+    // 4. Hacer clic en Confirmar Reserva en la píldora abre el modal directo en Paso 2
+    fireEvent.click(screen.getByRole("button", { name: /Confirmar Reserva/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Pago y confirmación/i)).toBeTruthy();
+    });
+  });
 });
 
 
