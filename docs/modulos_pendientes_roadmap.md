@@ -72,14 +72,12 @@
 
 ---
 
-### 5. 💰 Pasarelas de Cobro B2C Propias por Club (Descentralizado)
+### 5. 💰 Pasarelas de Cobro B2C Propias por Club (Descentralizado) — `✅ COMPLETADO`
 - **Plan detallado:** `docs/plan_pasarelas_cobro_club_b2c.md`
-- **Problema actual:** Las pasarelas de pago del checkout online y transferencias están configuradas de forma centralizada en la plataforma.
-- **Pendiente de desarrollo:**
-  - Nueva sub-pestaña en el panel: *"Métodos de Cobro del Club"*.
-  - Configuración de credenciales de Mercado Pago (Access Token / Public Key + Webhook automático por club).
-  - CBU, CVU, Alias bancario y Banco propio del club para que las transferencias bancarias de las señas vayan directo a su cuenta.
-  - El motor de reservas direccionará el checkout a las credenciales del club activo (`complejo_id`).
+- **Implementado:**
+  - Nueva pestaña en el panel del club: *"🏦 Cobros B2C"* (`CobrosClubPanel.tsx`).
+  - Conexión OAuth con Mercado Pago propia por club (`MercadoPagoClubService`, tokens encriptados y renovación automática) para que los pagos online ingresen directo a la cuenta del club (sin Stripe).
+  - Configuración de CBU, Alias, Titular, CUIT y Banco propio del club, con bandeja de aprobación/rechazo de transferencias pendientes tanto en reservas como en Split Payment (incluyendo comprobante adjunto, validación de monto, excedente a billetera virtual y avisos por WhatsApp).
 
 ---
 
