@@ -233,17 +233,45 @@ class SplitPaymentController extends Controller
             'email_jugador' => 'nullable|email|max:255',
             'user_id' => 'nullable|integer|exists:users,id',
             'comprobante_transferencia' => 'nullable|string|max:1000',
+            'comprobante' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
+            'monto_transferido' => 'nullable|numeric|min:0',
             'verificado_por_club' => 'nullable|boolean',
         ]);
 
+        $datos = $request->except('comprobante');
+        if ($request->hasFile('comprobante')) {
+            $cuota = TurnoPagoDividido::where('token_pago', $token)->with('complejo')->first();
+            $sub = $cuota?->complejo?->subdominio ?? 'general';
+            $path = $request->file('comprobante')->store("tenants/{$sub}/comprobantes-split", 'public');
+            $datos['comprobante_url'] = '/storage/' . ltrim($path, '/');
+        }
+
         $resultado = $this->splitPaymentService->procesarPagoCuota(
             $token,
-            $request->all()
+            $datos
         );
 
         return response()->json([
             'message' => 'Cuota pagada con éxito.',
             'data' => $resultado,
+        ], 200);
+    }
+
+    /**
+     * POST /api/split-pagos/{token}/rechazar
+     * Rechaza una transferencia pendiente de verificación y devuelve la cuota a pendiente.
+     */
+    public function rechazarCuota(Request $request, string $token): JsonResponse
+    {
+        $request->validate([
+            'motivo' => 'nullable|string|max:500',
+        ]);
+
+        $cuota = $this->splitPaymentService->rechazarTransferenciaCuota($token, $request->input('motivo'));
+
+        return response()->json([
+            'message' => 'Transferencia rechazada. La cuota volvió a estado pendiente.',
+            'data' => $cuota,
         ], 200);
     }
 

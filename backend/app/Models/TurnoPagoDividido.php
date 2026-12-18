@@ -27,6 +27,8 @@ class TurnoPagoDividido extends Model
         'estado',
         'metodo_pago',
         'comprobante_transferencia',
+        'comprobante_url',
+        'monto_transferido',
         'pagado_en',
     ];
 
@@ -34,6 +36,7 @@ class TurnoPagoDividido extends Model
     {
         return [
             'monto' => 'decimal:2',
+            'monto_transferido' => 'decimal:2',
             'cuota_numero' => 'integer',
             'total_cuotas' => 'integer',
             'pagado_en' => 'datetime',

@@ -4323,3 +4323,20 @@ Tarea: Pasarelas de Cobro B2C Propias por Club (Mercado Pago OAuth + Transferenc
      * `frontend/components/CobrosClubPanel.tsx`: bandeja de transferencias pendientes con Aprobar/Rechazar, botón "Conectar con Mercado Pago" (OAuth) y formulario de transferencia bancaria propia.
      * `frontend/app/tenants/[subdomain]/panel/page.tsx`: nueva pestaña `🏦 Cobros B2C`.
 ==============================================================================================================================
+
+
+Fecha: 2026-12-17
+Tarea: Retención de Turno Bloqueado Post-Login + Mejoras Integrales en Split Payment (Subdominio, Comprobante, Monto, Billetera y WhatsApp)
+- Cambios Implementados:
+  1. Frontend (Next.js 14):
+     * `frontend/components/GrillaHoraria.tsx` y templates (`BookingDirectTemplate.tsx`, `ModernShowcaseTemplate.tsx`, `InstitucionalTemplate.tsx`): restauración de `pending_lock_${subdomain}` post-login con `onSelectCanchaId`, navegación libre entre canchas tras foco inicial (`autoFocused`), bloqueo de segundo turno simultáneo y badge con nombre de cancha en la píldora `Tu Reserva en Curso`.
+     * `frontend/middleware.ts` y `frontend/app/tenants/[subdomain]/split-pagos/[token]/page.tsx`: habilitación de subdominio y sesión del club en `/split-pagos/[token]`.
+     * `frontend/components/SplitPagoClient.tsx`: adjuntar comprobante (JPG/PNG/WEBP/PDF) vía `FormData` y validación obligatoria de N° de operación o comprobante en transferencias.
+     * `frontend/components/GestionPartidosAbiertos.tsx`: enlace para ver comprobante adjunto, input de monto recibido con alertas de diferencia, y modal estilizado de rechazo con limpieza de estado.
+  2. Backend (Laravel 11):
+     * Migración `2026_12_17_000001_add_comprobante_to_turno_pagos_divididos_table.php` y modelo `TurnoPagoDividido.php` (`comprobante_url`, `monto_transferido`).
+     * `SplitPaymentController.php` y `SplitPaymentService.php`: subida de comprobante, rechazo (`POST /api/split-pagos/{token}/rechazar`), acreditación automática de excedente en billetera virtual (`WalletService::acreditar`) y notificaciones WhatsApp (`WhatsAppEvolutionService::enviarMensajeTexto`) en aprobación y rechazo.
+- Verificación:
+  * Backend: `SplitPaymentTest` 7/7 tests en verde (52 aserciones).
+  * Frontend: `GestionPartidosAbiertos.test.tsx` 2/2 tests en verde.
+==============================================================================================================================

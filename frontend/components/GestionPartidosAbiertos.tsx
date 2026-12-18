@@ -36,6 +36,7 @@ interface CuotaItem {
   monto: number;
   token_pago: string;
   estado: "pendiente" | "revision_transferencia" | "pagado" | "cancelado";
+  comprobante_url?: string | null;
   nombre_jugador?: string | null;
   email_jugador?: string | null;
   metodo_pago?: string | null;
@@ -218,6 +219,10 @@ export default function GestionPartidosAbiertos({
   // Modal Ver Detalle / Links
   const [selectedPartido, setSelectedPartido] = useState<PartidoAbiertoItem | null>(null);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
+  const [montosVerificacion, setMontosVerificacion] = useState<Record<string, string>>({});
+  const [rejectingCuota, setRejectingCuota] = useState<{ token: string; nombre?: string; monto: number } | null>(null);
+  const [rejectMotivo, setRejectMotivo] = useState<string>("");
+  const [isRejecting, setIsRejecting] = useState<boolean>(false);
 
   // Toast / Notificaciones estilizadas
   const [toastMessage, setToastMessage] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
@@ -430,7 +435,11 @@ export default function GestionPartidosAbiertos({
     }
   };
 
-  const handleRegistrarPagoCuota = async (tokenPago: string, verificadoPorClub: boolean = false) => {
+  const handleRegistrarPagoCuota = async (
+    tokenPago: string,
+    verificadoPorClub: boolean = false,
+    montoTransferido?: number
+  ) => {
     try {
       const res = await fetch(`/api/split-pagos/${tokenPago}/pagar`, {
         method: "POST",
@@ -1190,15 +1199,93 @@ export default function GestionPartidosAbiertos({
                             Detalle / Referencia: <span className="font-medium text-white">{cuota.comprobante_transferencia}</span>
                           </div>
                         )}
-                        <div className="pt-2 flex items-center justify-end">
-                          <button
-                            type="button"
-                            onClick={() => handleRegistrarPagoCuota(cuota.token_pago, true)}
-                            className="py-1.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wider transition flex items-center gap-1.5 shadow-md shadow-emerald-500/20 cursor-pointer"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Verificar y Confirmar Pago</span>
-                          </button>
+                        {cuota.comprobante_url && (
+                          <div className="pt-1">
+                            <a
+                              href={cuota.comprobante_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 hover:border-emerald-500/50 text-emerald-300 font-semibold transition"
+                            >
+                              <span>📄 Ver Comprobante Adjunto</span>
+                            </a>
+                          </div>
+                        )}
+                        <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-1.5">
+                              <label className="text-slate-300 font-semibold">Monto recibido ($):</label>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={montosVerificacion[cuota.token_pago] ?? String(cuota.monto)}
+                                onChange={(e) =>
+                                  setMontosVerificacion((prev) => ({
+                                    ...prev,
+                                    [cuota.token_pago]: e.target.value,
+                                  }))
+                                }
+                                className="w-24 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs text-white font-mono focus:outline-none focus:border-emerald-500"
+                              />
+                            </div>
+                            {(() => {
+                              const val = parseFloat(montosVerificacion[cuota.token_pago] ?? String(cuota.monto));
+                              if (Number.isFinite(val) && val < Number(cuota.monto)) {
+                                return (
+                                  <p className="text-[10px] text-rose-300 font-semibold">
+                                    ⚠️ Monto menor a la cuota ({formatPrecio(cuota.monto)}). Podés rechazarla para que complete la diferencia.
+                                  </p>
+                                );
+                              }
+                              if (Number.isFinite(val) && val > Number(cuota.monto)) {
+                                return (
+                                  <p className="text-[10px] text-emerald-300 font-semibold">
+                                    💡 Excedente de {formatPrecio(val - Number(cuota.monto))} se acreditará en la billetera virtual del jugador.
+                                  </p>
+                                );
+                              }
+                              return null;
+                            })()}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const rawVal = montosVerificacion[cuota.token_pago] ?? String(cuota.monto);
+                                const val = parseFloat(rawVal);
+                                const defaultMotivo =
+                                  Number.isFinite(val) && val < Number(cuota.monto)
+                                    ? `Monto transferido insuficiente ($${val} de $${cuota.monto})`
+                                    : "";
+                                setRejectMotivo(defaultMotivo);
+                                setRejectingCuota({
+                                  token: cuota.token_pago,
+                                  nombre: cuota.nombre_jugador || undefined,
+                                  monto: Number(cuota.monto),
+                                });
+                              }}
+                              className="py-1.5 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 font-bold text-xs transition cursor-pointer"
+                            >
+                              ✕ Rechazar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const rawVal = montosVerificacion[cuota.token_pago] ?? String(cuota.monto);
+                                const parsed = parseFloat(rawVal);
+                                handleRegistrarPagoCuota(
+                                  cuota.token_pago,
+                                  true,
+                                  Number.isFinite(parsed) ? parsed : undefined
+                                );
+                              }}
+                              className="py-1.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wider transition flex items-center gap-1.5 shadow-md shadow-emerald-500/20 cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Verificar y Confirmar Pago</span>
+                            </button>
+                          </div>
                         </div>
                       </div>
                     )}
@@ -1355,6 +1442,79 @@ export default function GestionPartidosAbiertos({
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition disabled:opacity-50"
               >
                 {cancelandoPartido ? "Procesando..." : "Confirmar Cancelación y Reembolsar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {rejectingCuota && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-3xl bg-slate-900 border border-slate-800 p-6 shadow-2xl space-y-4">
+            <div className="space-y-1">
+              <h4 className="text-base font-black text-white">Rechazar Transferencia</h4>
+              <p className="text-xs text-slate-400">
+                La cuota de{" "}
+                <span className="text-white font-semibold">
+                  {rejectingCuota.nombre || "este jugador"}
+                </span>{" "}
+                ({formatPrecio(rejectingCuota.monto)}) volverá a estado pendiente y se le notificará por WhatsApp.
+              </p>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                Motivo del rechazo (opcional)
+              </label>
+              <textarea
+                rows={3}
+                value={rejectMotivo}
+                onChange={(e) => setRejectMotivo(e.target.value)}
+                placeholder="Ej: Monto transferido insuficiente o comprobante ilegible"
+                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={isRejecting}
+                onClick={() => setRejectingCuota(null)}
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={isRejecting}
+                onClick={async () => {
+                  try {
+                    setIsRejecting(true);
+                    const authToken = typeof window !== "undefined" ? localStorage.getItem("saas_token") : null;
+                    const res = await fetch(`/api/split-pagos/${rejectingCuota.token}/rechazar`, {
+                      method: "POST",
+                      headers: {
+                        "Content-Type": "application/json",
+                        Accept: "application/json",
+                        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+                        "X-Tenant-ID": subdomain,
+                      },
+                      body: JSON.stringify({ motivo: rejectMotivo.trim() || null }),
+                    });
+                    if (res.ok) {
+                      const rejectedToken = rejectingCuota.token;
+                      setRejectingCuota(null);
+                      setMontosVerificacion((prev) => {
+                        const next = { ...prev };
+                        delete next[rejectedToken];
+                        return next;
+                      });
+                      await fetchPartidos();
+                    }
+                  } finally {
+                    setIsRejecting(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 disabled:opacity-50 text-slate-950 text-xs font-black uppercase tracking-wider transition cursor-pointer"
+              >
+                {isRejecting ? "Rechazando..." : "Confirmar Rechazo"}
               </button>
             </div>
           </div>

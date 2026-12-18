@@ -142,6 +142,7 @@ Route::post('/tenants/revalidate', [\App\Http\Controllers\Api\PaginaController::
 
 // Checkout público de cuotas de Split Payment (no requiere header de tenant ya que el token_pago identifica unívocamente la cuota y su complejo)
 Route::post('/split-pagos/{token}/pagar', [\App\Http\Controllers\Api\SplitPaymentController::class, 'pagarCuota']);
+Route::post('/split-pagos/{token}/rechazar', [\App\Http\Controllers\Api\SplitPaymentController::class, 'rechazarCuota']);
 Route::get('/split-pagos/{token}', [\App\Http\Controllers\Api\SplitPaymentController::class, 'showCuota']);
 
 Route::middleware('tenant.has_module:split_payment')->group(function () {

@@ -83,6 +83,7 @@ export default function SplitPagoClient({ token }: SplitPagoClientProps) {
   const [nombreJugador, setNombreJugador] = useState("");
   const [emailJugador, setEmailJugador] = useState("");
   const [comprobanteTexto, setComprobanteTexto] = useState("");
+  const [comprobanteFile, setComprobanteFile] = useState<File | null>(null);
   const [metodoPago, setMetodoPago] = useState<"mercadopago" | "transferencia">("transferencia");
   const [processing, setProcessing] = useState(false);
   const [pagoExitoso, setPagoExitoso] = useState(false);
@@ -147,23 +148,48 @@ export default function SplitPagoClient({ token }: SplitPagoClientProps) {
       alert("Por favor ingresá tu nombre para confirmar el pago.");
       return;
     }
+    if (metodoPago === "transferencia" && !comprobanteTexto.trim() && !comprobanteFile) {
+      alert("Por favor ingresá el número de operación o adjuntá el comprobante de transferencia.");
+      return;
+    }
 
     try {
       setProcessing(true);
-      const res = await fetch(`/api/split-pagos/${token}/pagar`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
-        },
-        body: JSON.stringify({
-          nombre_jugador: nombreFinal,
-          email_jugador: (emailJugador.trim() || user?.email || "").trim() || null,
-          user_id: user?.id || null,
-          metodo_pago: metodoPago,
-          comprobante_transferencia: comprobanteTexto.trim() || null,
-        }),
-      });
+      let res: Response;
+      if (comprobanteFile) {
+        const formData = new FormData();
+        formData.append("nombre_jugador", nombreFinal);
+        const emailVal = (emailJugador.trim() || user?.email || "").trim();
+        if (emailVal) formData.append("email_jugador", emailVal);
+        if (user?.id) formData.append("user_id", String(user.id));
+        formData.append("metodo_pago", metodoPago);
+        if (comprobanteTexto.trim()) formData.append("comprobante_transferencia", comprobanteTexto.trim());
+        formData.append("comprobante", comprobanteFile);
+
+        res = await fetch(`/api/split-pagos/${token}/pagar`, {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          },
+          body: formData,
+        });
+      } else {
+        res = await fetch(`/api/split-pagos/${token}/pagar`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          },
+          body: JSON.stringify({
+            nombre_jugador: nombreFinal,
+            email_jugador: (emailJugador.trim() || user?.email || "").trim() || null,
+            user_id: user?.id || null,
+            metodo_pago: metodoPago,
+            comprobante_transferencia: comprobanteTexto.trim() || null,
+          }),
+        });
+      }
 
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
@@ -550,14 +576,30 @@ export default function SplitPagoClient({ token }: SplitPagoClientProps) {
                       className="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition"
                     />
                   </div>
+                  <div className="pt-2">
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Adjuntar Comprobante (JPG, PNG, WEBP o PDF):
+                    </label>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      onChange={(e) => setComprobanteFile(e.target.files?.[0] || null)}
+                      className="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-500/20 file:text-emerald-300 hover:file:bg-emerald-500/30 cursor-pointer"
+                    />
+                    {comprobanteFile && (
+                      <p className="mt-1 text-[11px] text-emerald-400">
+                        Archivo seleccionado: {comprobanteFile.name}
+                      </p>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
 
             <button
               type="submit"
-              disabled={processing}
-              className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-black text-sm uppercase tracking-wider transition shadow-xl shadow-emerald-500/20 flex items-center justify-center gap-2 cursor-pointer"
+              disabled={processing || (metodoPago === "transferencia" && !comprobanteTexto.trim() && !comprobanteFile)}
+              className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 font-black text-sm uppercase tracking-wider transition shadow-xl shadow-emerald-500/20 flex items-center justify-center gap-2 cursor-pointer"
             >
               {processing ? (
                 <>

@@ -134,6 +134,42 @@ class SplitPaymentService
      * Cancela una convocatoria de partido abierto o fraccionamiento,
      * liberando el turno si aún no estaba confirmado o reembolsando si correspondiese.
      */
+    public function rechazarTransferenciaCuota(string $tokenPago, ?string $motivo = null): TurnoPagoDividido
+    {
+        return DB::transaction(function () use ($tokenPago, $motivo) {
+            $cuota = TurnoPagoDividido::where('token_pago', $tokenPago)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($cuota->estado !== 'revision_transferencia') {
+                throw new \InvalidArgumentException('Solo se pueden rechazar cuotas en revisión de transferencia.');
+            }
+
+            $cuota->estado = 'pendiente';
+            $cuota->metodo_pago = null;
+            $cuota->comprobante_transferencia = $motivo
+                ? trim(($cuota->comprobante_transferencia ? $cuota->comprobante_transferencia . ' | ' : '') . "Rechazada: {$motivo}")
+                : $cuota->comprobante_transferencia;
+            $cuota->save();
+
+            try {
+                $cuota->load(['complejo', 'user']);
+                $tel = $cuota->user?->telefono;
+                if ($tel) {
+                    $clubNombre = $cuota->complejo?->nombre ?? 'el club';
+                    $nombreJug = $cuota->nombre_jugador ?: 'Jugador';
+                    $motivoTxt = $motivo ? " (Motivo: {$motivo})" : "";
+                    $msg = "Hola {$nombreJug}, tu transferencia para la cuota #{$cuota->cuota_numero} en {$clubNombre} fue rechazada{$motivoTxt}. Por favor adjuntá los comprobantes por el monto correspondiente (\${$cuota->monto}) para confirmar tu lugar.";
+                    app(\App\Services\WhatsAppEvolutionService::class)->enviarMensajeTexto($tel, $msg);
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Error al enviar WhatsApp de rechazo split: ' . $e->getMessage());
+            }
+
+            return $cuota;
+        });
+    }
+
     public function cancelarPartidoAbierto(PartidoAbierto $partido, ?string $motivo = null): array
     {
         $resultado = DB::transaction(function () use ($partido, $motivo) {
@@ -278,6 +314,12 @@ class SplitPaymentService
             if (!empty($datosPago['email_jugador'])) {
                 $cuota->email_jugador = $datosPago['email_jugador'];
             }
+            if (!empty($datosPago['comprobante_url'])) {
+                $cuota->comprobante_url = $datosPago['comprobante_url'];
+            }
+            if (isset($datosPago['monto_transferido']) && $datosPago['monto_transferido'] !== '') {
+                $cuota->monto_transferido = (float) $datosPago['monto_transferido'];
+            }
             if (!empty($datosPago['user_id'])) {
                 $cuota->user_id = $datosPago['user_id'];
             }
@@ -296,9 +338,40 @@ class SplitPaymentService
                         Mail::to($ownerEmail)->send(new AlertaTransferenciaPendienteClubMail($cuota));
                     }
                 } else if ($cuota->estado === 'pagado') {
+                    // Si pagó de más por transferencia, acreditar excedente en billetera virtual
+                    $excedente = 0.0;
+                    if (
+                        $cuota->metodo_pago === 'transferencia' &&
+                        $cuota->monto_transferido !== null &&
+                        (float) $cuota->monto_transferido > (float) $cuota->monto
+                    ) {
+                        $excedente = round((float) $cuota->monto_transferido - (float) $cuota->monto, 2);
+                        if ($cuota->user_id && $excedente > 0) {
+                            $this->walletService->acreditar(
+                                (int) $cuota->complejo_id,
+                                (int) $cuota->user_id,
+                                $excedente,
+                                "Excedente de transferencia en Cuota #{$cuota->cuota_numero}"
+                            );
+                        }
+                    }
+
                     // Enviar comprobante oficial por email al jugador si tiene email registrado
                     if (!empty($cuota->email_jugador)) {
                         Mail::to($cuota->email_jugador)->send(new ComprobanteCuotaSplitMail($cuota));
+                    }
+
+                    // Enviar WhatsApp de confirmación (con o sin excedente)
+                    if ($cuota->metodo_pago === 'transferencia') {
+                        $tel = $cuota->user?->telefono;
+                        if ($tel) {
+                            $clubNombre = $cuota->complejo?->nombre ?? 'el club';
+                            $nombreJug = $cuota->nombre_jugador ?: 'Jugador';
+                            $msg = $excedente > 0
+                                ? "¡Hola {$nombreJug}! Registramos el pago de tu cuota #{$cuota->cuota_numero} (\${$cuota->monto}) en {$clubNombre} y acreditamos la diferencia de \${$excedente} en tu billetera virtual."
+                                : "¡Hola {$nombreJug}! Registramos el pago de tu cuota #{$cuota->cuota_numero} (\${$cuota->monto}) para el partido en {$clubNombre}. ¡Nos vemos en la cancha!";
+                            app(\App\Services\WhatsAppEvolutionService::class)->enviarMensajeTexto($tel, $msg);
+                        }
                     }
                 }
             } catch (\Throwable $e) {
