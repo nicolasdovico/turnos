@@ -14,7 +14,7 @@
 | **💳 Turnos Abiertos & Split Payment** | Plata | ✅ Producción (100% Completo) | Pantalla en Panel (`GestionPartidosAbiertos.tsx`), checkout público (`/split-pagos/[token]`), sección web comunitaria y links WhatsApp |
 | **💡 Automatización de Luces IoT & Domótica** | Oro | Backend 100% listo en Laravel | Pantalla en Panel (`GestionDomotica.tsx`), vinculación de relés a canchas, tiempos de gracia y botonera manual de encendido |
 | **⏱️ Grilla Elástica & Turnos Espontáneos** | Todos | ✅ Producción (100% Completo) | Algoritmo anti-baches con granularidad a 30 min en `DisponibilidadService`, toggle por cancha, badge en panel y botón `⚡ Turno Ahora / Espontáneo` |
-| **💰 Pasarelas de Cobro Descentralizadas (B2C)** | Todos | En Roadmap | Pantalla de configuración para que cada club ingrese sus propias API keys de Mercado Pago, Stripe y CBU/Alias bancario directo |
+| **💰 Pasarelas de Cobro Descentralizadas (B2C)** | Todos | ✅ Producción (100% Completo) | Conexión OAuth con Mercado Pago y configuración de CBU/Alias bancario propio en `CobrosClubPanel.tsx`, con bandeja de verificación y comprobantes |
 | **📱 Instancia Propia de WhatsApp (Multi-sesión)** | Todos | En Roadmap | Generación dinámica de instancias en Evolution API y pantalla con Código QR para que el club vincule el celular de recepción |
 | **🎓 Academia, Profesores & Clases Deportivas** | Plata / Oro | Propuesta Conceptual (A definir) | Padrón de profesores, clases individuales/grupales, gestión de alumnos, cobro de aranceles y liquidación/comisión de cancha |
 
