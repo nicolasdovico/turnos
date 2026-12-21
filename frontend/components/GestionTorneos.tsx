@@ -571,16 +571,27 @@ export default function GestionTorneos({ subdomain, token, canchas: initialCanch
             {(() => {
               const inscriptosCount = selectedTorneo.equipos?.length ?? 0;
               const cupoCompleto = inscriptosCount >= selectedTorneo.max_equipos;
+              const yaTieneFixture = (selectedTorneo.partidos?.length ?? 0) > 0;
               return (
                 <button
                   type="button"
-                  disabled={!cupoCompleto}
+                  disabled={!cupoCompleto || yaTieneFixture}
                   onClick={handleGenerarFixture}
-                  title={cupoCompleto ? 'Generar cuadro de llaves' : `Faltan ${selectedTorneo.max_equipos - inscriptosCount} inscriptos para completar el cupo`}
+                  title={
+                    yaTieneFixture
+                      ? 'El fixture ya fue generado'
+                      : cupoCompleto
+                      ? 'Generar cuadro de llaves'
+                      : `Faltan ${selectedTorneo.max_equipos - inscriptosCount} inscriptos para completar el cupo`
+                  }
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed text-white text-xs font-semibold"
                 >
                   <Calendar className="w-3.5 h-3.5" />
-                  {cupoCompleto ? 'Generar Fixture / Llaves' : `Generar Fixture (${inscriptosCount}/${selectedTorneo.max_equipos})`}
+                  {yaTieneFixture
+                    ? 'Fixture generado'
+                    : cupoCompleto
+                    ? 'Generar Fixture / Llaves'
+                    : `Generar Fixture (${inscriptosCount}/${selectedTorneo.max_equipos})`}
                 </button>
               );
             })()}
