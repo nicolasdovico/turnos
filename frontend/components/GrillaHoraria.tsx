@@ -3679,8 +3679,10 @@ export default function GrillaHoraria({
                 const isPartidoAbierto = Boolean(turno.es_partido_abierto || turno.partido_abierto);
                 const isClima = !isPartidoAbierto && (turno.motivo_cancelacion === "lluvia" || turno.estado === "bloqueado" || turno.estado === "cancelado");
                 const isFixed = Boolean(turno.es_fijo);
+                const isTorneo = Boolean((turno as { es_torneo?: boolean }).es_torneo || turno.motivo_cancelacion === "torneo");
                 const isPagado =
                   !isClima &&
+                  !isTorneo &&
                   !isPartidoAbierto &&
                   (turno.estado_pago === "pagado" ||
                     turno.estado_pago === "pagado_total" ||
@@ -3704,6 +3706,8 @@ export default function GrillaHoraria({
                     className={`p-4 rounded-2xl transition flex flex-col justify-between gap-3 shadow-sm ${
                       isPartidoAbierto
                         ? "bg-purple-950/20 border border-purple-500/40 ring-1 ring-purple-500/20 hover:border-purple-400"
+                        : isTorneo
+                        ? "bg-amber-950/20 border border-amber-500/40 ring-1 ring-amber-500/20 hover:border-amber-400"
                         : isClima
                         ? "bg-cyan-950/20 border border-cyan-500/30 ring-1 ring-cyan-500/20 hover:border-cyan-400"
                         : isFixed
@@ -3720,6 +3724,10 @@ export default function GrillaHoraria({
                           {isPartidoAbierto ? (
                             <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 shadow-sm flex items-center gap-1 whitespace-nowrap">
                               <span>📢</span> Convocatoria
+                            </span>
+                          ) : isTorneo ? (
+                            <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm flex items-center gap-1 whitespace-nowrap">
+                              <span>🏆</span> Torneo ($0)
                             </span>
                           ) : null}
                           {isFixed && (
