@@ -213,7 +213,8 @@ class TorneoController extends Controller
                     if (count($enviados) > 1) {
                         usleep(random_int(1500000, 3500000));
                     }
-                    $msg = "🏆 *{$torneo->nombre}*\n¡Ya se realizó el sorteo y se generó el fixture!\nPodés ver tus cruces y el cuadro acá: /torneos/{$torneo->slug}";
+                    $publicUrl = rtrim(request()->getSchemeAndHttpHost(), '/') . "/torneos/{$torneo->slug}";
+                    $msg = "🏆 *{$torneo->nombre}*\n¡Ya se realizó el sorteo y se generó el fixture!\nPodés ver tus cruces y el cuadro acá:\n{$publicUrl}";
                     $wa->enviarMensajeTexto($tel, $msg);
                 }
             }
