@@ -287,6 +287,19 @@ class TorneoController extends Controller
 
         $partido = PartidoTorneo::findOrFail($partidoId);
 
+        if (empty($partido->fecha) || empty($partido->hora)) {
+            return response()->json([
+                'message' => 'No se puede cargar el resultado sin programar antes la fecha, hora y cancha del partido.',
+            ], 422);
+        }
+
+        $fechaHoraPartido = Carbon::parse($partido->fecha->format('Y-m-d') . ' ' . $partido->hora);
+        if ($fechaHoraPartido->isFuture()) {
+            return response()->json([
+                'message' => 'Todavía no podés cargar el resultado: el partido está programado para el ' . $fechaHoraPartido->format('d-m-Y H:i') . ' hs.',
+            ], 422);
+        }
+
         $partidoActualizado = $this->fixtureService->registrarResultadoPartido(
             $partido,
             $validated

@@ -724,7 +724,7 @@ export default function GestionTorneos({ subdomain, token, canchas: initialCanch
                             📅 Programar
                           </button>
                         )}
-                        {p.equipo_local_id && p.equipo_visitante_id && (
+                        {p.equipo_local_id && p.equipo_visitante_id && p.fecha && p.hora && (
                           <button
                             type="button"
                             onClick={() => {
