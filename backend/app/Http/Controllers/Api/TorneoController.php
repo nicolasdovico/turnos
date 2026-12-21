@@ -199,10 +199,22 @@ class TorneoController extends Controller
         try {
             $wa = app(WhatsAppEvolutionService::class);
             $torneo->loadMissing('equipos');
-            foreach ($torneo->equipos as $eq) {
+            $enviados = [];
+            foreach ($torneo->equipos as $idx => $eq) {
                 if (!empty($eq->contacto_telefono)) {
+                    $tel = preg_replace('/\D/', '', $eq->contacto_telefono);
+                    if (strlen($tel) === 10) {
+                        $tel = '549' . $tel;
+                    }
+                    if (in_array($tel, $enviados, true)) {
+                        continue;
+                    }
+                    $enviados[] = $tel;
+                    if (count($enviados) > 1) {
+                        usleep(random_int(1500000, 3500000));
+                    }
                     $msg = "🏆 *{$torneo->nombre}*\n¡Ya se realizó el sorteo y se generó el fixture!\nPodés ver tus cruces y el cuadro acá: /torneos/{$torneo->slug}";
-                    $wa->enviarMensajeTexto($eq->contacto_telefono, $msg);
+                    $wa->enviarMensajeTexto($tel, $msg);
                 }
             }
         } catch (\Throwable $e) {
