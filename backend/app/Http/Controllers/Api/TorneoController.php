@@ -457,11 +457,26 @@ class TorneoController extends Controller
             $fechaFmt = Carbon::parse($validated['fecha'])->format('d-m-Y');
             $canchaNombre = $partidoActualizado->cancha?->nombre ?? 'Cancha asignada';
             $torneoNombre = $partidoActualizado->torneo?->nombre ?? 'Torneo';
+            $partidoActualizado->torneo?->loadMissing('complejo');
+            $clubNombre = $partidoActualizado->torneo?->complejo?->nombre ?? 'el club';
+            $clubDir = $partidoActualizado->torneo?->complejo?->direccion ? " ({$partidoActualizado->torneo->complejo->direccion})" : '';
+            $publicUrl = rtrim(request()->getSchemeAndHttpHost(), '/') . "/torneos/" . ($partidoActualizado->torneo?->slug ?? '');
 
-            foreach ([$partidoActualizado->equipoLocal, $partidoActualizado->equipoVisitante] as $eq) {
+            $local = $partidoActualizado->equipoLocal;
+            $visitante = $partidoActualizado->equipoVisitante;
+            $pares = [
+                [$local, $visitante?->nombre ?? 'Rival por definir'],
+                [$visitante, $local?->nombre ?? 'Rival por definir'],
+            ];
+
+            foreach ($pares as [$eq, $rivalNombre]) {
                 if ($eq && !empty($eq->contacto_telefono)) {
-                    $msg = "🏆 *{$torneoNombre}*\n¡Tu partido fue programado!\n📅 Fecha: {$fechaFmt}\n⏰ Hora: {$horaInicio} hs\n🏟️ Cancha: {$canchaNombre}";
-                    $wa->enviarMensajeTexto($eq->contacto_telefono, $msg);
+                    $tel = preg_replace('/\D/', '', $eq->contacto_telefono);
+                    if (strlen($tel) === 10) {
+                        $tel = '549' . $tel;
+                    }
+                    $msg = "👋 ¡Hola *{$eq->nombre}*!\n\n¡Tu partido de *{$torneoNombre}* ya tiene horario confirmado! 🏆\n🆚 *Rival:* {$rivalNombre}\n📅 *Fecha:* {$fechaFmt}\n⏰ *Hora:* {$horaInicio} hs\n🏟️ *Cancha:* {$canchaNombre}\n📍 *Sede:* {$clubNombre}{$clubDir}\n\n🔗 *Seguí el cuadro en vivo acá:*\n{$publicUrl}\n\n¡Te esperamos en la cancha! 🙌";
+                    $wa->enviarMensajeTexto($tel, $msg);
                 }
             }
         } catch (\Throwable $e) {
