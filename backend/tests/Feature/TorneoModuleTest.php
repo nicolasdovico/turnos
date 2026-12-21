@@ -100,6 +100,10 @@ class TorneoModuleTest extends TestCase
 
         // 5. Cargar Resultado de Semifinal 1
         $semi1Id = $bracketRes->json('bracket.0.partidos.0.id');
+        \App\Models\PartidoTorneo::where('id', $semi1Id)->update([
+            'fecha' => now()->subDay()->format('Y-m-d'),
+            'hora' => '10:00',
+        ]);
         $this->withHeader('X-Tenant-ID', $this->complejoOro->uuid)
             ->postJson("/api/torneos/partidos/{$semi1Id}/resultado", [
                 'score_local' => 2,
