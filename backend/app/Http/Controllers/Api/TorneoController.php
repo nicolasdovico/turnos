@@ -196,6 +196,19 @@ class TorneoController extends Controller
 
         $bracket = $this->fixtureService->generarLlavesEliminacionDirecta($torneo);
 
+        try {
+            $wa = app(WhatsAppEvolutionService::class);
+            $torneo->loadMissing('equipos');
+            foreach ($torneo->equipos as $eq) {
+                if (!empty($eq->contacto_telefono)) {
+                    $msg = "🏆 *{$torneo->nombre}*\n¡Ya se realizó el sorteo y se generó el fixture!\nPodés ver tus cruces y el cuadro acá: /torneos/{$torneo->slug}";
+                    $wa->enviarMensajeTexto($eq->contacto_telefono, $msg);
+                }
+            }
+        } catch (\Throwable $e) {
+            // No bloquear la generación del fixture si falla WhatsApp
+        }
+
         return response()->json([
             'message' => 'Fixture y llaves generadas exitosamente.',
             'data' => $bracket,
