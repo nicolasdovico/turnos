@@ -155,13 +155,18 @@ Route::middleware('tenant.has_module:split_payment')->group(function () {
 });
 
 Route::middleware('tenant.has_module:torneos')->group(function () {
+    Route::get('/torneos/deportes-disponibles', [\App\Http\Controllers\Api\TorneoController::class, 'deportesDisponibles']);
     Route::get('/torneos', [\App\Http\Controllers\Api\TorneoController::class, 'index']);
     Route::post('/torneos', [\App\Http\Controllers\Api\TorneoController::class, 'store']);
     Route::get('/torneos/{id}', [\App\Http\Controllers\Api\TorneoController::class, 'show']);
+    Route::put('/torneos/{id}', [\App\Http\Controllers\Api\TorneoController::class, 'update']);
     Route::post('/torneos/{id}/equipos', [\App\Http\Controllers\Api\TorneoController::class, 'inscribirEquipo']);
+    Route::post('/torneos/equipos/{equipoId}/pago', [\App\Http\Controllers\Api\TorneoController::class, 'registrarPagoEquipo']);
+    Route::post('/torneos/equipos/{equipoId}/baja', [\App\Http\Controllers\Api\TorneoController::class, 'darDeBajaEquipo']);
     Route::post('/torneos/{id}/generar-fixture', [\App\Http\Controllers\Api\TorneoController::class, 'generarFixture']);
     Route::get('/torneos/{id}/bracket', [\App\Http\Controllers\Api\TorneoController::class, 'getBracket']);
     Route::get('/torneos/{id}/tabla-posiciones', [\App\Http\Controllers\Api\TorneoController::class, 'getTablaPosiciones']);
+    Route::post('/torneos/partidos/{partidoId}/programar', [\App\Http\Controllers\Api\TorneoController::class, 'programarPartido']);
     Route::post('/torneos/partidos/{partidoId}/resultado', [\App\Http\Controllers\Api\TorneoController::class, 'registrarResultado']);
 });
 

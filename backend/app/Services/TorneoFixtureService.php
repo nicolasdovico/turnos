@@ -158,6 +158,8 @@ class TorneoFixtureService
             $partidoBloqueado->score_visitante = $scoreVisitante;
             $partidoBloqueado->resultado_local = $datos['resultado_local'] ?? (string) $scoreLocal;
             $partidoBloqueado->resultado_visitante = $datos['resultado_visitante'] ?? (string) $scoreVisitante;
+            $partidoBloqueado->resultado_detalle = $datos['resultado_detalle'] ?? null;
+            $partidoBloqueado->es_walkover = (bool) ($datos['es_walkover'] ?? false);
             $partidoBloqueado->ganador_id = $ganadorId;
             $partidoBloqueado->estado = 'finalizado';
             $partidoBloqueado->save();

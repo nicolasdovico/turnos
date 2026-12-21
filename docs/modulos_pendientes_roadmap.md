@@ -10,7 +10,7 @@
 
 | Módulo / Funcionalidad | Plan Mínimo | Estado Actual | Alcance del Trabajo a Desarrollar |
 | :--- | :--- | :--- | :--- |
-| **🏆 Gestor de Torneos & Fixtures** | Oro | Backend 100% listo en Laravel | Pantalla interactiva en Panel (`GestionTorneos.tsx`), llaves de playoffs (bracket), inscripción de equipos y tabla pública |
+| **🏆 Gestor de Torneos & Fixtures (Multideporte)** | Oro | ✅ Producción (100% Completo) | `GestionTorneos.tsx` en `/panel`, programación con bloqueo de cancha, carga de resultados/W.O., tabla de posiciones, `TorneosPublicSection.tsx` y portal `/torneos/[slug]` |
 | **💳 Turnos Abiertos & Split Payment** | Plata | ✅ Producción (100% Completo) | Pantalla en Panel (`GestionPartidosAbiertos.tsx`), checkout público (`/split-pagos/[token]`), sección web comunitaria y links WhatsApp |
 | **💡 Automatización de Luces IoT & Domótica** | Oro | Backend 100% listo en Laravel | Pantalla en Panel (`GestionDomotica.tsx`), vinculación de relés a canchas, tiempos de gracia y botonera manual de encendido |
 | **⏱️ Grilla Elástica & Turnos Espontáneos** | Todos | ✅ Producción (100% Completo) | Algoritmo anti-baches con granularidad a 30 min en `DisponibilidadService`, toggle por cancha, badge en panel y botón `⚡ Turno Ahora / Espontáneo` |
@@ -22,16 +22,36 @@
 
 ## 🔍 Detalle Técnico por Módulo
 
-### 1. 🏆 Gestor de Torneos, Fixtures & Tablas de Posiciones (`torneos`)
-- **Estado:** Backend completo en Laravel (Modelos `Torneo`, `EquipoTorneo`, `PartidoTorneo`, servicio `TorneoFixtureService`, endpoints en `TorneoController` y tests unitarios y de integración).
-- **Pendiente en Frontend Web (Next.js):**
+### 1. 🏆 Gestor de Torneos, Fixtures & Tablas de Posiciones (`torneos`) — Multideporte
+- **Plan detallado:** `docs/plan_torneos_multideporte.md`
+- **Estado:** Backend base en Laravel (Modelos `Torneo`, `EquipoTorneo`, `PartidoTorneo`, servicio `TorneoFixtureService`, endpoints en `TorneoController` y tests unitarios y de integración). *(Revisar/extender soporte multideporte en inscripción y carga de resultados según el deporte del torneo).*
+- **Pendiente en Frontend Web (Next.js) y Adaptación Multideporte:**
   - Crear componente `frontend/components/GestionTorneos.tsx` e integrarlo en la solapa `"torneos"` de `app/tenants/[subdomain]/panel/page.tsx`.
-  - Formulario de alta de torneo: nombre, deporte, categoría, formato (eliminación directa / todos contra todos), precio de inscripción y cupo máximo de parejas/equipos.
-  - Listado de torneos activos, en progreso y finalizados.
-  - Gestión de inscripciones: alta de parejas (Jugador 1, Jugador 2, Teléfono, Capitán) con validación de cupo.
-  - Generador visual de cuadro de llaves (Bracket interactivo estilo playoffs) mostrando cruces de 8vos, 4tos, semifinales y final.
-  - Carga rápida de resultados por partido (sets/games) con avance automático del equipo ganador a la siguiente fase del árbol.
-  - Tabla de posiciones automática (partidos jugados, ganados, sets a favor/contra, puntos).
+  - **Soporte Multideporte Integral:** contemplar todas las disciplinas deportivas soportadas por la plataforma (pádel, tenis, fútbol 5/7/11, básquet, vóley, etc.).
+  - **Formulario de alta de torneo:** nombre, deporte (selector filtrado exclusivamente a los deportes propios del complejo: `deporte_principal` y los deportes distintos de sus `canchas` registradas, evitando mostrar disciplinas que el club no ofrece), modalidad de participación (*Individual / Singles*, *Parejas / Dobles* o *Equipos con plantel*), categoría, formato (eliminación directa / todos contra todos / grupos + playoffs), precio de inscripción, cupo máximo de participantes/equipos, **reglamento (texto o PDF) y premios** visibles en la ficha pública.
+  - **Listado de torneos:** activos, en progreso y finalizados, con filtros por deporte y estado.
+  - **Gestión de inscripciones adaptable al deporte:**
+    - *Singles (ej. tenis):* datos del jugador individual y teléfono.
+    - *Parejas / Dobles (ej. pádel, tenis dobles):* Jugador 1, Jugador 2, teléfono y capitán.
+    - *Equipos (ej. fútbol, básquet, vóley):* nombre del equipo, capitán, teléfono de contacto y lista de jugadores del plantel (con mínimos/máximos configurables).
+    - **Restricciones horarias:** campo opcional al inscribirse para indicar disponibilidad o franjas en las que no puede jugar (ej. *"no puedo viernes antes de las 19hs"*), visible al programar partidos.
+    - Validación de cupo en todos los casos.
+  - **Cobro de inscripciones (B2C y Mostrador):**
+    - Estado de pago por participante/equipo (`pendiente`, `señado`, `pagado`).
+    - **Pago online:** integración con las pasarelas propias del club (Mercado Pago OAuth y transferencia bancaria con adjunto de comprobante y bandeja de aprobación/rechazo).
+    - **Cobro en mostrador / caja:** registro presencial en efectivo, transferencia o billetera virtual, impactando en la caja diaria del club.
+  - **Bloqueo automático de canchas en la grilla horaria:** al programar un partido del torneo (día, hora y cancha), bloquear automáticamente ese slot en `GrillaHoraria` (con etiqueta/badge `🏆 Torneo`) para evitar doble reserva con clientes comunes.
+  - **Generador visual de cuadro de llaves (Bracket interactivo estilo playoffs):** mostrando cruces de 8vos, 4tos, semifinales y final.
+  - **Carga rápida de resultados adaptable por deporte:**
+    - Deportes de sets/games (pádel, tenis, vóley): carga de sets y games (incluyendo tie-break/super tie-break).
+    - Deportes de goles/puntos (fútbol, básquet, etc.): marcador de goles/puntos por equipo, con soporte para empate en fase de grupos/liga o definición por penales/alargue en eliminación directa.
+    - **Walkover (W.O.):** acción rápida para registrar victoria por ausencia sin necesidad de cargar un marcador ficticio.
+    - Avance automático del participante/equipo ganador a la siguiente fase del árbol.
+  - **Tabla de posiciones automática adaptable:** partidos jugados (PJ), ganados (PG), empatados (PE, cuando el deporte lo permita), perdidos (PP), goles/sets/puntos a favor y en contra, diferencia, puntaje total y **criterios de desempate** configurables (diferencia de goles/sets, enfrentamiento directo).
+  - **Difusión pública del sorteo, fixture, cuadro y resultados:**
+    - **Web pública del club (`/torneos/[slug]`):** URL pública compartible (sin login) con el sorteo inicial, cuadro/bracket en vivo, fixture con días/horarios/canchas y tabla de posiciones actualizados en tiempo real, más sección de torneos en la home del club.
+    - **Notificaciones automáticas por WhatsApp (Evolution API):** aviso a jugadores/capitanes al realizarse el sorteo (primer cruce, día, hora, cancha y link público) y al avanzar de ronda/confirmarse el próximo partido; además de botón *"Compartir por WhatsApp"* en el panel con resumen y enlace directo.
+    - **Exportación para redes sociales:** descarga rápida de placa/imagen limpia del cuadro, cruces de la fecha o tabla de posiciones para compartir en historias de Instagram o estados de WhatsApp.
   - Activar el estado en `frontend/lib/modulesRegistry.ts` a `"produccion"`.
 
 ---

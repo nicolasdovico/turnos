@@ -123,7 +123,7 @@ export const PLATFORM_MODULES: FeatureModule[] = [
     descripcionLarga: "Administración de torneos, llaves de playoffs, fixtures automáticos y tablas de posiciones.",
     icon: "🏆",
     planMinimo: "oro",
-    estado: "en_desarrollo", // 🚧 Activarlo cuando se desarrolle su solapa en el panel
+    estado: "produccion",
     tabId: "torneos",
   },
   {

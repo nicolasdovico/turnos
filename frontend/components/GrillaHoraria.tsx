@@ -3451,20 +3451,32 @@ export default function GrillaHoraria({
 
                     const isSubscribed = subscribedWaitlists.has(`${fecha}-${slot.hora_inicio}`);
                     const isSubscribing = subscribingSlot === slot.hora_inicio;
+                    const isTorneoSlot = Boolean(
+                      (slot as { es_torneo?: boolean }).es_torneo ||
+                      turnosOcupados.some(
+                        (t) =>
+                          (t.hora_inicio || "").substring(0, 5) === slot.hora_inicio &&
+                          ((t as { es_torneo?: boolean }).es_torneo || t.motivo_cancelacion === "torneo")
+                      )
+                    );
 
                     return (
                       <div
                         key={slot.hora_inicio}
                         data-testid={`waitlist-card-${slot.hora_inicio}`}
                         className="relative flex flex-col justify-between p-3.5 sm:p-4 rounded-2xl border text-left transition-all duration-200 bg-slate-900/80 border-slate-800/90 text-slate-400"
-                        aria-label={`Turno ${slot.hora_inicio} a ${slot.hora_fin} Ocupado`}
+                        aria-label={`Turno ${slot.hora_inicio} a ${slot.hora_fin} ${isTorneoSlot ? "Torneo" : "Ocupado"}`}
                       >
                         <div className="flex items-center justify-between gap-2 w-full">
                           <span className="font-mono text-base sm:text-lg font-extrabold tracking-tight text-slate-400 shrink-0">
                             {slot.hora_inicio}
                           </span>
-                          <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-rose-400/90 border border-rose-500/20">
-                            Ocupado
+                          <span className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full border ${
+                            isTorneoSlot
+                              ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                              : "bg-slate-800 text-rose-400/90 border-rose-500/20"
+                          }`}>
+                            {isTorneoSlot ? "🏆 Torneo" : "Ocupado"}
                           </span>
                         </div>
 

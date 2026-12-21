@@ -31,6 +31,8 @@ class PartidoTorneo extends Model
         'resultado_visitante',
         'score_local',
         'score_visitante',
+        'resultado_detalle',
+        'es_walkover',
         'estado',
     ];
 
@@ -41,6 +43,8 @@ class PartidoTorneo extends Model
             'posicion_llave' => 'integer',
             'score_local' => 'integer',
             'score_visitante' => 'integer',
+            'resultado_detalle' => 'array',
+            'es_walkover' => 'boolean',
             'fecha' => 'date:Y-m-d',
         ];
     }

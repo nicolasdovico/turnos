@@ -14,6 +14,7 @@ import GestionPaginasCMS from "@/components/GestionPaginasCMS";
 import GestionPOSBuffet from "@/components/GestionPOSBuffet";
 import GestionCajaArqueo from "@/components/GestionCajaArqueo";
 import GestionPartidosAbiertos from "@/components/GestionPartidosAbiertos";
+import GestionTorneos from "@/components/GestionTorneos";
 import { formatFechaDDMMAAAA, formatWhatsAppNumber, getPhoneValidationError } from "@/components/GrillaHoraria";
 import { getTenantPublicUrl as resolvePublicUrl, getPortalUrl, getTenantDisplayDomain } from "@/lib/navigationUrls";
 import { formatPrecio, formatMonto } from "@/lib/formatters";
@@ -447,7 +448,7 @@ export default function ClubAdminPanel() {
          localStorage.getItem("auth_token"))
       : null);
 
-  const [activeTab, setActiveTab] = useState<"canchas" | "resumen" | "caja" | "clientes" | "modulos" | "horarios" | "turnos-fijos" | "politicas" | "billeteras" | "config" | "facturacion" | "cobros" | "sitio-web" | "pos-buffet" | "partidos-abiertos">("canchas");
+  const [activeTab, setActiveTab] = useState<"canchas" | "resumen" | "caja" | "clientes" | "modulos" | "horarios" | "turnos-fijos" | "politicas" | "billeteras" | "config" | "facturacion" | "cobros" | "sitio-web" | "pos-buffet" | "partidos-abiertos" | "torneos">("canchas");
   const [pendingTransfersCount, setPendingTransfersCount] = useState(0);
 
   useEffect(() => {
@@ -2736,6 +2737,18 @@ export default function ClubAdminPanel() {
             )}
           </button>
           <button
+            onClick={() => setActiveTab("torneos")}
+            className={`pb-3 transition border-b-2 flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+              activeTab === "torneos"
+                ? "border-emerald-500 text-emerald-400 font-bold"
+                : "border-transparent text-slate-400 hover:text-slate-200"
+            }`}
+            data-testid="tab-torneos"
+          >
+            <span>🏆</span>
+            <span>Torneos</span>
+          </button>
+          <button
             onClick={() => setActiveTab("pos-buffet")}
             className={`pb-3 transition border-b-2 flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
               activeTab === "pos-buffet"
@@ -2863,6 +2876,12 @@ export default function ClubAdminPanel() {
             )}
           </button>
         </div>
+
+        {activeTab === "torneos" && (
+          <div className="mt-8 bg-slate-50 rounded-2xl p-6 text-slate-900">
+            <GestionTorneos subdomain={subdomain} token={token} canchas={canchas} />
+          </div>
+        )}
 
         {/* ========================================================================= */}
         {/* TAB: PARTIDOS ABIERTOS & SPLIT PAYMENT                                   */}

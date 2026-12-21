@@ -1011,15 +1011,16 @@ export default function ResumenDiarioTurnos({
                               const isCanceladoLluvia = t.estado === "cancelado" && (t.motivo_cancelacion === "lluvia" || !!t.es_cancelado_lluvia);
                               const isBloqueadoLluvia = t.estado === "bloqueado" && (t.motivo_cancelacion === "lluvia" || !!t.es_bloqueado_lluvia);
                               const isConvocatoriaAbierta = t.estado === "bloqueado" && (t.motivo_cancelacion === "convocatoria_abierta" || !!t.es_convocatoria_abierta || !!t.partido_abierto);
-                              const isBloqueadoOtro = t.estado === "bloqueado" && !isBloqueadoLluvia && !isConvocatoriaAbierta;
+                              const isTorneo = t.motivo_cancelacion === "torneo";
+                              const isBloqueadoOtro = t.estado === "bloqueado" && !isBloqueadoLluvia && !isConvocatoriaAbierta && !isTorneo;
                               const isClima = isCanceladoLluvia || isBloqueadoLluvia;
 
-                              const saldoReal = isPenalidad || isClima
+                              const saldoReal = isPenalidad || isClima || isTorneo
                                 ? 0
                                 : (typeof t.saldo_pendiente === "number" && t.saldo_pendiente > 0
                                     ? t.saldo_pendiente
                                     : Math.max(0, Number(t.precio || 0) - Number(t.monto_pagado || 0)));
-                              const isPaid = !isPenalidad && !isClima && (
+                              const isPaid = !isPenalidad && !isClima && !isTorneo && (
                                 Number(t.precio || 0) === 0 ||
                                 (saldoReal <= 0 && Number(t.monto_pagado || 0) > 0) ||
                                 ((t.estado_pago === "pagado" || t.estado_pago === "pagado_total" || t.estado === "pagado" || t.estado === "completado") && Number(t.monto_pagado || 0) >= Number(t.precio || 0))
@@ -1037,6 +1038,8 @@ export default function ResumenDiarioTurnos({
                                       ? "bg-slate-950/40 border-slate-800/80 opacity-70"
                                       : isConvocatoriaAbierta
                                       ? "bg-blue-950/25 border-blue-500/30 hover:border-blue-500/50"
+                                      : isTorneo
+                                      ? "bg-amber-950/20 border-amber-500/30 hover:border-amber-500/50"
                                       : isBloqueadoOtro
                                       ? "bg-slate-950/40 border-slate-800/80 opacity-70"
                                       : "bg-slate-900/90 border-slate-800 hover:border-slate-700"
@@ -1070,6 +1073,11 @@ export default function ResumenDiarioTurnos({
                                         {isConvocatoriaAbierta && (
                                           <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 text-[10px] font-bold border border-blue-500/40 flex items-center gap-1">
                                             👥 Convocatoria Abierta {t.partido_abierto ? `(${t.partido_abierto.jugadores_actuales}/${t.partido_abierto.jugadores_requeridos})` : ""}
+                                          </span>
+                                        )}
+                                        {isTorneo && (
+                                          <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold border border-amber-500/40 flex items-center gap-1">
+                                            🏆 Torneo (Incluido $0)
                                           </span>
                                         )}
                                         {isBloqueadoOtro && (
@@ -1191,6 +1199,10 @@ export default function ResumenDiarioTurnos({
                                     ) : isBloqueadoOtro ? (
                                       <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 border border-slate-700 text-xs font-bold flex items-center gap-1">
                                         🚫 Bloqueado
+                                      </span>
+                                    ) : isTorneo ? (
+                                      <span className="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-300 border border-amber-500/20 text-xs font-bold flex items-center gap-1">
+                                        🏆 Torneo ($0)
                                       </span>
                                     ) : isPaid ? (
                                       <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-bold flex items-center gap-1">

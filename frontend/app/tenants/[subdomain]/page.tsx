@@ -12,6 +12,7 @@ import BookingDirectTemplate, { CanchaItem } from "@/components/templates/Bookin
 import InstitucionalTemplate from "@/components/templates/InstitucionalTemplate";
 import ModernShowcaseTemplate from "@/components/templates/ModernShowcaseTemplate";
 import PartidosAbiertosSection from "@/components/PartidosAbiertosSection";
+import TorneosPublicSection from "@/components/TorneosPublicSection";
 
 interface ComplejoData {
   id: number;
@@ -345,6 +346,9 @@ export default function TenantPage({ params }: { params?: { subdomain: string } 
           subdomain={subdomain}
           clubNombre={complejo.nombre}
         />
+
+        {/* Sección de Torneos del Club */}
+        <TorneosPublicSection subdomain={subdomain} />
       </div>
 
       {/* Dynamic Footer */}

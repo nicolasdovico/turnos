@@ -450,6 +450,7 @@ class DisponibilidadService
                 'estado' => $t->estado,
                 'estado_pago' => $estadoPago,
                 'motivo_cancelacion' => $t->motivo_cancelacion,
+                'es_torneo' => ($t->motivo_cancelacion === 'torneo'),
                 'metodo_pago' => $t->metodo_pago ?: 'mostrador',
                 'es_fijo' => (bool) $t->es_fijo,
                 'es_partido_abierto' => $isPartidoAbierto,

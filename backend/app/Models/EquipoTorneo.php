@@ -20,8 +20,10 @@ class EquipoTorneo extends Model
         'nombre',
         'jugador_1_nombre',
         'jugador_2_nombre',
+        'jugadores',
         'contacto_email',
         'contacto_telefono',
+        'restricciones_horarias',
         'semilla',
         'puntos',
         'partidos_jugados',
@@ -32,6 +34,10 @@ class EquipoTorneo extends Model
         'sets_contra',
         'diferencia_sets',
         'estado',
+        'estado_pago',
+        'monto_pagado',
+        'metodo_pago',
+        'comprobante_url',
     ];
 
     protected function casts(): array
@@ -46,6 +52,8 @@ class EquipoTorneo extends Model
             'sets_favor' => 'integer',
             'sets_contra' => 'integer',
             'diferencia_sets' => 'integer',
+            'jugadores' => 'array',
+            'monto_pagado' => 'decimal:2',
         ];
     }
 

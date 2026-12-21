@@ -3,18 +3,61 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Cancha;
 use App\Models\EquipoTorneo;
 use App\Models\PartidoTorneo;
 use App\Models\Torneo;
+use App\Models\Turno;
 use App\Services\TorneoFixtureService;
+use App\Services\WhatsAppEvolutionService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class TorneoController extends Controller
 {
     public function __construct(
         protected TorneoFixtureService $fixtureService
     ) {}
+
+    /**
+     * GET /api/torneos/deportes-disponibles
+     * Retorna exclusivamente los deportes propios del complejo (deporte_principal + canchas).
+     */
+    public function deportesDisponibles(Request $request): JsonResponse
+    {
+        $tenant = app('currentTenant');
+        $deportes = collect();
+
+        if (!empty($tenant?->deporte_principal)) {
+            $deportes->push([
+                'nombre' => $tenant->deporte_principal,
+                'slug' => strtolower($tenant->deporte_principal),
+            ]);
+        }
+
+        $canchasDeportes = Cancha::query()
+            ->with('deporteRel')
+            ->get()
+            ->map(function ($cancha) {
+                $nombre = $cancha->deporteRel?->nombre ?? $cancha->deporte;
+                return $nombre ? [
+                    'id' => $cancha->deporte_id,
+                    'nombre' => $nombre,
+                    'slug' => strtolower($nombre),
+                ] : null;
+            })
+            ->filter();
+
+        $merged = $deportes->merge($canchasDeportes)
+            ->unique('slug')
+            ->values();
+
+        return response()->json([
+            'data' => $merged,
+        ]);
+    }
 
     /**
      * GET /api/torneos
@@ -37,7 +80,12 @@ class TorneoController extends Controller
     {
         $validated = $request->validate([
             'nombre' => 'required|string|max:255',
-            'deporte' => 'nullable|string|in:padel,futbol,tenis',
+            'deporte' => 'nullable|string|max:80',
+            'deporte_id' => 'nullable|exists:deportes,id',
+            'modalidad' => 'nullable|string|in:individual,parejas,equipos',
+            'sistema_puntuacion' => 'nullable|string|in:sets_games,goles_puntos',
+            'permite_empate' => 'nullable|boolean',
+            'criterios_desempate' => 'nullable|array',
             'formato' => 'nullable|string|in:eliminacion_directa,todos_contra_todos,fase_grupos',
             'categoria' => 'nullable|string|max:50',
             'max_equipos' => 'nullable|integer|in:4,8,16,32,64',
@@ -45,6 +93,7 @@ class TorneoController extends Controller
             'fecha_fin' => 'nullable|date|after_or_equal:fecha_inicio',
             'precio_inscripcion' => 'nullable|numeric|min:0',
             'reglas' => 'nullable|string',
+            'premios' => 'nullable|string',
         ]);
 
         $torneo = Torneo::create($validated);
@@ -56,12 +105,46 @@ class TorneoController extends Controller
     }
 
     /**
+     * PUT /api/torneos/{id}
+     * Actualizar un torneo existente.
+     */
+    public function update(Request $request, int $id): JsonResponse
+    {
+        $torneo = Torneo::findOrFail($id);
+
+        $validated = $request->validate([
+            'nombre' => 'required|string|max:255',
+            'deporte' => 'nullable|string|max:80',
+            'deporte_id' => 'nullable|exists:deportes,id',
+            'modalidad' => 'nullable|string|in:individual,parejas,equipos',
+            'sistema_puntuacion' => 'nullable|string|in:sets_games,goles_puntos',
+            'permite_empate' => 'nullable|boolean',
+            'criterios_desempate' => 'nullable|array',
+            'formato' => 'nullable|string|in:eliminacion_directa,todos_contra_todos,fase_grupos',
+            'categoria' => 'nullable|string|max:50',
+            'max_equipos' => 'nullable|integer|in:4,8,16,32,64',
+            'fecha_inicio' => 'nullable|date',
+            'fecha_fin' => 'nullable|date|after_or_equal:fecha_inicio',
+            'precio_inscripcion' => 'nullable|numeric|min:0',
+            'reglas' => 'nullable|string',
+            'premios' => 'nullable|string',
+        ]);
+
+        $torneo->update($validated);
+
+        return response()->json([
+            'message' => 'Torneo actualizado con éxito.',
+            'data' => $torneo->fresh(),
+        ]);
+    }
+
+    /**
      * GET /api/torneos/{id}
      * Detalle del torneo con sus equipos inscriptos.
      */
     public function show(int $id): JsonResponse
     {
-        $torneo = Torneo::with(['equipos', 'partidos'])->findOrFail($id);
+        $torneo = Torneo::with(['equipos', 'partidos.cancha'])->findOrFail($id);
 
         return response()->json([
             'data' => $torneo,
@@ -80,8 +163,10 @@ class TorneoController extends Controller
             'nombre' => 'required|string|max:255',
             'jugador_1_nombre' => 'nullable|string|max:255',
             'jugador_2_nombre' => 'nullable|string|max:255',
+            'jugadores' => 'nullable|array',
             'contacto_email' => 'nullable|email|max:255',
             'contacto_telefono' => 'nullable|string|max:50',
+            'restricciones_horarias' => 'nullable|string|max:500',
             'semilla' => 'nullable|integer|min:1',
             'capitan_id' => 'nullable|exists:users,id',
         ]);
@@ -167,6 +252,8 @@ class TorneoController extends Controller
             'score_visitante' => 'required|integer|min:0',
             'resultado_local' => 'nullable|string|max:50',
             'resultado_visitante' => 'nullable|string|max:50',
+            'resultado_detalle' => 'nullable|array',
+            'es_walkover' => 'nullable|boolean',
             'ganador_id' => 'nullable|exists:equipos_torneo,id',
         ]);
 
@@ -181,5 +268,168 @@ class TorneoController extends Controller
             'message' => 'Resultado cargado exitosamente.',
             'data' => $partidoActualizado,
         ], 200);
+    }
+
+    /**
+     * POST /api/torneos/equipos/{equipoId}/pago
+     * Registra o actualiza el pago de inscripción de un participante/equipo.
+     */
+    public function registrarPagoEquipo(Request $request, int $equipoId): JsonResponse
+    {
+        $validated = $request->validate([
+            'estado_pago' => 'required|string|in:pendiente,senado,pagado',
+            'monto_pagado' => 'required|numeric|min:0',
+            'metodo_pago' => 'nullable|string|max:40',
+            'comprobante_url' => 'nullable|string|max:500',
+        ]);
+
+        $equipo = EquipoTorneo::findOrFail($equipoId);
+        $equipo->update($validated);
+
+        return response()->json([
+            'message' => 'Pago de inscripción registrado.',
+            'data' => $equipo->fresh(),
+        ]);
+    }
+
+    /**
+     * DELETE /api/torneos/equipos/{equipoId}
+     * Da de baja un inscripto y resuelve qué hacer con su pago (retener, billetera o devolucion_manual).
+     */
+    public function darDeBajaEquipo(Request $request, int $equipoId): JsonResponse
+    {
+        $validated = $request->validate([
+            'accion_pago' => 'nullable|string|in:retener,billetera,devolucion_manual',
+            'email_usuario' => 'nullable|email|max:255',
+        ], [
+            'email_usuario.email' => 'Ingresá un email válido para buscar al usuario registrado.',
+        ]);
+
+        $equipo = EquipoTorneo::findOrFail($equipoId);
+        $accion = $validated['accion_pago'] ?? 'retener';
+
+        if ($accion === 'billetera') {
+            $userId = $equipo->capitan_id;
+            if (!$userId && !empty($validated['email_usuario'])) {
+                $user = \App\Models\User::where('email', $validated['email_usuario'])->first();
+                if (!$user) {
+                    return response()->json([
+                        'message' => 'No es posible realizar la baja ni acreditar el dinero en billetera virtual porque no existe un usuario registrado con ese email.',
+                    ], 422);
+                }
+                $userId = $user->id;
+            }
+
+            if (!$userId) {
+                return response()->json([
+                    'message' => 'Debés indicar el email de un usuario registrado para acreditar a billetera.',
+                ], 422);
+            }
+
+            if ($equipo->monto_pagado > 0) {
+                app(\App\Services\WalletService::class)->acreditar(
+                    $userId,
+                    $equipo->complejo_id,
+                    (float) $equipo->monto_pagado,
+                    'reembolso_torneo',
+                    null,
+                    "Devolución por baja en torneo: {$equipo->nombre}"
+                );
+            }
+        }
+
+        $equipo->delete();
+
+        return response()->json([
+            'message' => 'Inscripto dado de baja correctamente.',
+            'accion_pago' => $accion,
+        ]);
+    }
+
+    /**
+     * POST /api/torneos/partidos/{partidoId}/programar
+     * Programa día, hora y cancha de un partido y bloquea el slot en la grilla horaria.
+     */
+    public function programarPartido(Request $request, int $partidoId): JsonResponse
+    {
+        $validated = $request->validate([
+            'cancha_id' => 'required|exists:canchas,id',
+            'fecha' => 'required|date',
+            'hora' => 'required|date_format:H:i',
+            'duracion_minutos' => 'nullable|integer|min:30|max:240',
+        ]);
+
+        $partido = PartidoTorneo::with('torneo')->findOrFail($partidoId);
+        $duracion = (int) ($validated['duracion_minutos'] ?? 90);
+        $horaInicio = $validated['hora'];
+        $horaFin = Carbon::createFromFormat('H:i', $horaInicio)->addMinutes($duracion)->format('H:i');
+
+        $partidoActualizado = DB::transaction(function () use ($partido, $validated, $horaInicio, $horaFin) {
+            $conflicto = Turno::where('cancha_id', $validated['cancha_id'])
+                ->where('fecha', $validated['fecha'])
+                ->whereIn('estado', ['reservado', 'bloqueado'])
+                ->where('hora_inicio', '<', $horaFin)
+                ->where('hora_fin', '>', $horaInicio)
+                ->when($partido->turno_id, fn ($q) => $q->where('id', '!=', $partido->turno_id))
+                ->lockForUpdate()
+                ->exists();
+
+            if ($conflicto) {
+                abort(409, 'La cancha ya se encuentra ocupada en ese horario.');
+            }
+
+            if ($partido->turno_id) {
+                $turno = Turno::findOrFail($partido->turno_id);
+                $turno->update([
+                    'cancha_id' => $validated['cancha_id'],
+                    'fecha' => $validated['fecha'],
+                    'hora_inicio' => $horaInicio,
+                    'hora_fin' => $horaFin,
+                    'estado' => 'reservado',
+                    'motivo_cancelacion' => 'torneo',
+                ]);
+            } else {
+                $turno = Turno::create([
+                    'cancha_id' => $validated['cancha_id'],
+                    'fecha' => $validated['fecha'],
+                    'hora_inicio' => $horaInicio,
+                    'hora_fin' => $horaFin,
+                    'precio' => 0,
+                    'estado' => 'reservado',
+                    'es_fijo' => false,
+                    'motivo_cancelacion' => 'torneo',
+                ]);
+            }
+
+            $partido->update([
+                'cancha_id' => $validated['cancha_id'],
+                'turno_id' => $turno->id,
+                'fecha' => $validated['fecha'],
+                'hora' => $horaInicio,
+            ]);
+
+            return $partido->fresh(['cancha', 'turno', 'equipoLocal', 'equipoVisitante', 'torneo']);
+        });
+
+        try {
+            $wa = app(WhatsAppEvolutionService::class);
+            $fechaFmt = Carbon::parse($validated['fecha'])->format('d-m-Y');
+            $canchaNombre = $partidoActualizado->cancha?->nombre ?? 'Cancha asignada';
+            $torneoNombre = $partidoActualizado->torneo?->nombre ?? 'Torneo';
+
+            foreach ([$partidoActualizado->equipoLocal, $partidoActualizado->equipoVisitante] as $eq) {
+                if ($eq && !empty($eq->contacto_telefono)) {
+                    $msg = "🏆 *{$torneoNombre}*\n¡Tu partido fue programado!\n📅 Fecha: {$fechaFmt}\n⏰ Hora: {$horaInicio} hs\n🏟️ Cancha: {$canchaNombre}";
+                    $wa->enviarMensajeTexto($eq->contacto_telefono, $msg);
+                }
+            }
+        } catch (\Throwable $e) {
+            // No bloquear la programación si falla el envío de WhatsApp
+        }
+
+        return response()->json([
+            'message' => 'Partido programado y cancha bloqueada en la grilla.',
+            'data' => $partidoActualizado,
+        ]);
     }
 }

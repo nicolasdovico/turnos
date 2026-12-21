@@ -20,6 +20,11 @@ class Torneo extends Model
         'nombre',
         'slug',
         'deporte',
+        'deporte_id',
+        'modalidad',
+        'sistema_puntuacion',
+        'permite_empate',
+        'criterios_desempate',
         'formato',
         'categoria',
         'max_equipos',
@@ -28,6 +33,7 @@ class Torneo extends Model
         'precio_inscripcion',
         'estado',
         'reglas',
+        'premios',
     ];
 
     protected function casts(): array
@@ -37,6 +43,8 @@ class Torneo extends Model
             'fecha_inicio' => 'date:Y-m-d',
             'fecha_fin' => 'date:Y-m-d',
             'max_equipos' => 'integer',
+            'permite_empate' => 'boolean',
+            'criterios_desempate' => 'array',
         ];
     }
 
