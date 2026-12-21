@@ -4340,3 +4340,20 @@ Tarea: Retención de Turno Bloqueado Post-Login + Mejoras Integrales en Split Pa
   * Backend: `SplitPaymentTest` 7/7 tests en verde (52 aserciones).
   * Frontend: `GestionPartidosAbiertos.test.tsx` 2/2 tests en verde.
 ==============================================================================================================================
+
+
+Fecha: 2026-12-20
+Tarea: Módulo Integral de Torneos Multideporte, Fixtures, Draw Visual, Cobros, Bajas y Portal Público
+- Planificado en: `docs/plan_torneos_multideporte.md` y `docs/modulos_pendientes_roadmap.md`
+- Cambios Implementados:
+  1. Backend (Laravel 11):
+     * Migración `2026_12_20_000001_add_multideporte_to_torneos_tables.php` y modelos `Torneo`, `EquipoTorneo`, `PartidoTorneo` (`deporte_id`, `modalidad`, `sistema_puntuacion`, `permite_empate`, `criterios_desempate`, `premios`, `jugadores`, `restricciones_horarias`, `estado_pago`, `monto_pagado`, `resultado_detalle`, `es_walkover`).
+     * `TorneoController.php` & `routes/api.php`: `deportesDisponibles` filtrado al complejo, `update`, `registrarPagoEquipo`, `darDeBajaEquipo` (`POST /api/torneos/equipos/{id}/baja` con retención, devolución manual o acreditación a billetera virtual por email), `programarPartido` con bloqueo de turno (`motivo_cancelacion = 'torneo'`), validación de fecha/hora en `registrarResultado` y avisos WhatsApp anti-ban con normalización `549`.
+     * `TorneoFixtureService.php` y `DisponibilidadService.php`: persistencia de `resultado_detalle` / `es_walkover` y flag `es_torneo`.
+  2. Frontend (Next.js 14):
+     * `GestionTorneos.tsx`, `TorneoDrawBracket.tsx`, `TorneosPublicSection.tsx`, `app/tenants/[subdomain]/torneos/[slug]/page.tsx`, integración en `panel/page.tsx` y `modulesRegistry.ts` (`torneos` en `"produccion"`).
+     * `GrillaHoraria.tsx` y `ResumenDiarioTurnos.tsx`: identificación `🏆 Torneo ($0)` sin botón de cobro.
+- Verificación:
+  * Backend: `TorneoModuleTest` + `TorneoMultideporteTest` 4/4 en verde (31 aserciones).
+  * Frontend: `GestionTorneos.test.tsx` 2/2 en verde en Vitest.
+==============================================================================================================================
