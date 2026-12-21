@@ -198,7 +198,9 @@ class TorneoController extends Controller
 
         try {
             $wa = app(WhatsAppEvolutionService::class);
-            $torneo->loadMissing('equipos');
+            $torneo->loadMissing(['equipos', 'complejo']);
+            $clubNombre = $torneo->complejo?->nombre ?? 'el club';
+            $clubDir = $torneo->complejo?->direccion ? " ({$torneo->complejo->direccion})" : '';
             $enviados = [];
             foreach ($torneo->equipos as $idx => $eq) {
                 if (!empty($eq->contacto_telefono)) {
@@ -214,7 +216,7 @@ class TorneoController extends Controller
                         usleep(random_int(1500000, 3500000));
                     }
                     $publicUrl = rtrim(request()->getSchemeAndHttpHost(), '/') . "/torneos/{$torneo->slug}";
-                    $msg = "🏆 *{$torneo->nombre}*\n¡Ya se realizó el sorteo y se generó el fixture!\nPodés ver tus cruces y el cuadro acá:\n{$publicUrl}";
+                    $msg = "👋 ¡Hola *{$eq->nombre}*!\n\nYa se realizó el sorteo de *{$torneo->nombre}* ({$torneo->deporte}) 🏆\n📍 *Sede:* {$clubNombre}{$clubDir}\n\n🔗 *Mirá tus cruces y el cuadro en vivo acá:*\n{$publicUrl}\n\n¡Éxitos en la cancha! 🙌";
                     $wa->enviarMensajeTexto($tel, $msg);
                 }
             }
