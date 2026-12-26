@@ -22,7 +22,7 @@ export default function TorneosPublicSection({ subdomain }: { subdomain: string 
     fetch('/api/torneos', { headers: { 'X-Tenant-ID': subdomain } })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        if (j?.data) setTorneos(j.data);
+        if (Array.isArray(j?.data)) setTorneos(j.data);
       })
       .catch(() => {});
   }, [subdomain]);

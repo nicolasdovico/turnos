@@ -99,6 +99,9 @@ describe("SplitPagoClient Component", () => {
     const inputNombre = screen.getByPlaceholderText("Ej: Marcos Gómez");
     fireEvent.change(inputNombre, { target: { value: "Martín Padel" } });
 
+    const inputOperacion = screen.getByPlaceholderText("Ej: Operación #987654 / Banco Galicia");
+    fireEvent.change(inputOperacion, { target: { value: "OP-12345" } });
+
     const btnPagar = screen.getByRole("button", { name: /Pagar Mi Cuota/i });
     fireEvent.click(btnPagar);
 

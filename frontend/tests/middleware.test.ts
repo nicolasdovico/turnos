@@ -55,8 +55,8 @@ describe("Next.js Subdomain Multi-tenant Middleware", () => {
       headers: { host: "padelpro.localhost:3000" },
     });
     const resSplit = middleware(reqSplit);
-    expect(resSplit.status).toBe(307);
-    expect(resSplit.headers.get("location")).toBe("http://localhost:3000/split-pagos/token-123");
+    expect(resSplit.status).toBe(200);
+    expect(resSplit.headers.get("x-middleware-rewrite")).toBe("http://padelpro.localhost:3000/tenants/padelpro/split-pagos/token-123");
   });
 
   it("allows direct requests to /portal without rewriting", () => {
