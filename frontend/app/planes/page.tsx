@@ -44,8 +44,10 @@ export default function PlanesPage() {
         { id: 1, nombre: "Todo lo del Plan Bronce", slug: "bronce" },
         { id: 2, nombre: "Turnos Fijos y Recurrentes", slug: "turnos_fijos" },
         { id: 3, nombre: "Punto de Venta (POS) & Control de Buffet", slug: "pos_buffet" },
-        { id: 4, nombre: "Billeteras Virtuales de Clientes", slug: "billeteras" },
-        { id: 5, nombre: "Hasta 4 Canchas Base Incluidas", slug: "canchas_4" },
+        { id: 4, nombre: "Partidos Abiertos & Split Payment", slug: "split_payment" },
+        { id: 5, nombre: "Cobros Online B2C Propios (Mercado Pago OAuth & Transferencias)", slug: "cobros_b2c" },
+        { id: 6, nombre: "Billeteras Virtuales de Clientes", slug: "billeteras" },
+        { id: 7, nombre: "Hasta 4 Canchas Base Incluidas", slug: "canchas_4" },
       ],
     },
     {
@@ -57,7 +59,8 @@ export default function PlanesPage() {
       precio_cancha_adicional: 12,
       modulos: [
         { id: 1, nombre: "Todo lo del Plan Plata", slug: "plata" },
-        { id: 2, nombre: "Hasta 6 Canchas Base Incluidas", slug: "canchas_6" },
+        { id: 2, nombre: "Torneos Multideporte, Fixtures & Portal Público", slug: "torneos" },
+        { id: 3, nombre: "Hasta 6 Canchas Base Incluidas", slug: "canchas_6" },
         { id: 3, nombre: "Comisión Reducida en Marketplace", slug: "comision_baja" },
         { id: 4, nombre: "Subida Segura de Logo y Portada", slug: "branding" },
         { id: 5, nombre: "Soporte Prioritario de Operaciones", slug: "soporte_oro" },
@@ -91,6 +94,9 @@ export default function PlanesPage() {
     { name: "Billeteras Virtuales de Clientes", bronce: true, plata: true, oro: true },
     { name: "Turnos Fijos y Recurrentes Semanales", bronce: false, plata: true, oro: true },
     { name: "Punto de Venta (POS) & Inventario de Buffet", bronce: false, plata: true, oro: true },
+    { name: "Partidos Abiertos & Split Payment (Pago Fraccionado)", bronce: false, plata: true, oro: true },
+    { name: "Cobros Online B2C Propios (Mercado Pago OAuth & Transferencias)", bronce: false, plata: true, oro: true },
+    { name: "Torneos Multideporte, Fixtures & Portal Público", bronce: false, plata: false, oro: true },
     { name: "Identidad Visual (Logo y Portada)", bronce: true, plata: true, oro: true },
     { name: "Soporte Técnico de Operaciones", bronce: true, plata: true, oro: true },
   ];
