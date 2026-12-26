@@ -161,7 +161,7 @@ export default function CobrosClubPanel({ subdomain, token }: CobrosClubPanelPro
     if (!token) return;
     setProcesandoId(turnoId);
     try {
-      const turno = transferencias.find((t) => t.id === turnoId);
+      const turno = pendientes.find((t) => t.id === turnoId);
       const montoEditado = montosAprobados[turnoId];
       const montoAEnviar =
         montoEditado !== undefined && montoEditado !== ""

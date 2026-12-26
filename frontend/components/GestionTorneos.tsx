@@ -62,6 +62,7 @@ interface Torneo {
   categoria?: string;
   max_equipos: number;
   precio_inscripcion: number;
+  fecha_inicio?: string;
   reglas?: string;
   premios?: string;
   estado: string;
@@ -608,6 +609,7 @@ export default function GestionTorneos({ subdomain, token, canchas: initialCanch
                       categoria: t.categoria || 'Libre',
                       max_equipos: t.max_equipos || 8,
                       precio_inscripcion: Number(t.precio_inscripcion || 0),
+                      fecha_inicio: t.fecha_inicio ? String(t.fecha_inicio).slice(0, 10) : '',
                       reglas: t.reglas || '',
                       premios: t.premios || '',
                     });

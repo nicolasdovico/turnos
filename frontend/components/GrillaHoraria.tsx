@@ -61,6 +61,7 @@ export interface GrillaHorariaProps {
 
 export interface ActiveLock {
   canchaId: number;
+  canchaNombre?: string;
   fecha: string;
   horaInicio: string;
   horaFin: string;
@@ -96,7 +97,10 @@ export interface AntiBachesInfo {
 }
 
 export interface RetainedLock {
+  id?: number | string;
   cancha_id: number;
+  ttl_restante?: number;
+  remainingSeconds?: number;
   cancha_nombre?: string;
   fecha: string;
   hora_inicio: string;
