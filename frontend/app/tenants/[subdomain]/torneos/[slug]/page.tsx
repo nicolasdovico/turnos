@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import TorneoDrawBracket from '@/components/TorneoDrawBracket';
+import TorneoInscripcionOnline from '@/components/TorneoInscripcionOnline';
 
 interface Props {
   params: { subdomain: string; slug: string };
@@ -17,6 +18,8 @@ export default async function TorneoPublicoPage({ params }: Props) {
     color_secundario?: string;
     logo_url?: string;
     portada_url?: string;
+    mp_activo?: boolean;
+    transferencia_activa?: boolean;
   } = {};
 
   let torneo: {
@@ -42,6 +45,7 @@ export default async function TorneoPublicoPage({ params }: Props) {
       partidos_empatados: number;
       partidos_perdidos: number;
       diferencia_sets: number;
+      estado_pago?: string;
     }>;
     partidos?: Array<{
       id: number;
@@ -185,6 +189,20 @@ export default async function TorneoPublicoPage({ params }: Props) {
               </div>
             </div>
           </div>
+
+          {torneo.estado === 'inscripciones_abiertas' && (
+            <div className="pt-2">
+              <TorneoInscripcionOnline
+                subdomain={subdomain}
+                torneoId={torneo.id}
+                torneoNombre={torneo.nombre}
+                modalidad={torneo.modalidad}
+                precioInscripcion={Number(torneo.precio_inscripcion || 0)}
+                cuposDisponibles={(torneo.max_equipos || 0) - (torneo.equipos?.length || 0)}
+                mpActivo={Boolean(club.mp_activo)}
+              />
+            </div>
+          )}
         </div>
       </header>
 
@@ -277,7 +295,8 @@ export default async function TorneoPublicoPage({ params }: Props) {
                   </tr>
                 </thead>
                 <tbody className="text-slate-800">
-                  {[...torneo.equipos]
+                  {torneo.equipos
+                    .filter((eq) => eq.estado_pago !== 'en_revision')
                     .sort((a, b) => (b.puntos - a.puntos) || (b.diferencia_sets - a.diferencia_sets))
                     .map((eq) => (
                       <tr key={eq.id} className="border-b border-slate-100">

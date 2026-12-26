@@ -65,7 +65,11 @@ class TorneoController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $torneos = Torneo::withCount(['equipos', 'partidos'])->latest()->get();
+        $torneos = Torneo::withCount([
+            'equipos',
+            'partidos',
+            'equipos as equipos_en_revision_count' => fn ($q) => $q->where('estado_pago', 'en_revision'),
+        ])->latest()->get();
 
         return response()->json([
             'data' => $torneos,
@@ -180,6 +184,8 @@ class TorneoController extends Controller
 
         $equipo = $torneo->equipos()->create($validated);
 
+        $this->notificarConfirmacionEquipo($equipo, $torneo);
+
         return response()->json([
             'message' => 'Equipo inscripto exitosamente.',
             'data' => $equipo,
@@ -194,7 +200,11 @@ class TorneoController extends Controller
     {
         $torneo = Torneo::findOrFail($id);
 
-        $bracket = $this->fixtureService->generarLlavesEliminacionDirecta($torneo);
+        $bracket = match ($torneo->formato) {
+            'todos_contra_todos' => $this->fixtureService->generarTodosContraTodos($torneo),
+            'grupos_playoffs' => $this->fixtureService->generarGruposYPlayoffs($torneo),
+            default => $this->fixtureService->generarLlavesEliminacionDirecta($torneo),
+        };
 
         try {
             $wa = app(WhatsAppEvolutionService::class);
@@ -325,11 +335,226 @@ class TorneoController extends Controller
         ]);
 
         $equipo = EquipoTorneo::findOrFail($equipoId);
+        $validated['pagado_at'] = ((float) $validated['monto_pagado'] > 0) ? now() : null;
         $equipo->update($validated);
 
         return response()->json([
             'message' => 'Pago de inscripción registrado.',
             'data' => $equipo->fresh(),
+        ]);
+    }
+
+    /**
+     * POST /api/torneos/{id}/inscribirse-online
+     * Inscripción pública online con inicio de pago (Mercado Pago o Transferencia Bancaria).
+     */
+    public function inscribirseOnline(Request $request, int $id): JsonResponse
+    {
+        $torneo = Torneo::findOrFail($id);
+
+        if ($torneo->estado !== 'inscripciones_abiertas') {
+            return response()->json([
+                'message' => 'Las inscripciones para este torneo no se encuentran abiertas.',
+            ], 422);
+        }
+
+        if ($torneo->equipos()->count() >= $torneo->max_equipos) {
+            return response()->json([
+                'message' => 'El torneo ya alcanzó el cupo máximo de inscriptos.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'nombre' => 'required|string|max:120',
+            'jugador_1_nombre' => 'nullable|string|max:120',
+            'jugador_2_nombre' => 'nullable|string|max:120',
+            'jugadores' => 'nullable|array',
+            'contacto_email' => 'nullable|email|max:255',
+            'contacto_telefono' => 'nullable|string|max:40',
+            'restricciones_horarias' => 'nullable|string|max:500',
+            'metodo_pago' => 'required|string|in:mercadopago,transferencia',
+        ]);
+
+        $complejo = app('currentTenant');
+        $precio = (float) $torneo->precio_inscripcion;
+
+        $equipo = EquipoTorneo::create([
+            'complejo_id' => $complejo->id,
+            'torneo_id' => $torneo->id,
+            'capitan_id' => $request->user()?->id,
+            'nombre' => $validated['nombre'],
+            'jugador_1_nombre' => $validated['jugador_1_nombre'] ?? null,
+            'jugador_2_nombre' => $validated['jugador_2_nombre'] ?? null,
+            'jugadores' => $validated['jugadores'] ?? null,
+            'contacto_email' => $validated['contacto_email'] ?? null,
+            'contacto_telefono' => $validated['contacto_telefono'] ?? null,
+            'restricciones_horarias' => $validated['restricciones_horarias'] ?? null,
+            'estado' => 'confirmado',
+            'estado_pago' => $precio <= 0 ? 'pagado' : 'pendiente',
+            'monto_pagado' => 0,
+            'metodo_pago' => $validated['metodo_pago'],
+            'pagado_at' => $precio <= 0 ? now() : null,
+        ]);
+
+        $initPoint = null;
+        if ($precio > 0 && $validated['metodo_pago'] === 'mercadopago' && $complejo->mp_activo) {
+            $backUrlBase = rtrim((string) ($request->header('Origin') ?: config('app.frontend_url', 'http://localhost:3000')), '/');
+            $initPoint = app(\App\Services\MercadoPagoClubService::class)
+                ->crearPreferenciaTorneo($complejo, $equipo, $torneo, $precio, $backUrlBase);
+        }
+
+        return response()->json([
+            'message' => 'Inscripción registrada.',
+            'data' => $equipo,
+            'init_point' => $initPoint,
+            'datos_transferencia' => $validated['metodo_pago'] === 'transferencia' ? [
+                'banco_nombre' => $complejo->banco_nombre,
+                'banco_cbu' => $complejo->banco_cbu,
+                'banco_alias' => $complejo->banco_alias,
+                'banco_titular' => $complejo->banco_titular,
+                'monto' => $precio,
+            ] : null,
+        ], 201);
+    }
+
+    /**
+     * POST /api/torneos/equipos/{equipoId}/comprobante
+     * Sube el comprobante de transferencia para revisión del club.
+     */
+    public function subirComprobanteEquipo(Request $request, int $equipoId): JsonResponse
+    {
+        $request->validate([
+            'comprobante' => 'required|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
+        ]);
+
+        $equipo = EquipoTorneo::findOrFail($equipoId);
+        $complejo = app('currentTenant');
+
+        $path = $request->file('comprobante')->store("tenants/{$complejo->subdominio}/comprobantes", 'public');
+        $url = '/storage/' . $path;
+
+        $equipo->update([
+            'comprobante_url' => $url,
+            'estado_pago' => 'en_revision',
+            'metodo_pago' => 'transferencia',
+        ]);
+
+        return response()->json([
+            'message' => 'Comprobante subido. Quedó pendiente de aprobación por el club.',
+            'data' => $equipo->fresh(),
+        ]);
+    }
+
+    /**
+     * POST /api/torneos/equipos/{equipoId}/aprobar-pago
+     * Aprueba una transferencia en revisión e impacta en CajaService.
+     */
+    public function aprobarPagoEquipo(Request $request, int $equipoId): JsonResponse
+    {
+        $validated = $request->validate([
+            'monto_pagado' => 'nullable|numeric|min:0',
+        ]);
+
+        $equipo = EquipoTorneo::with('torneo')->findOrFail($equipoId);
+        $monto = isset($validated['monto_pagado'])
+            ? (float) $validated['monto_pagado']
+            : (float) ($equipo->torneo?->precio_inscripcion ?? 0);
+
+        $equipo->update([
+            'estado_pago' => 'pagado',
+            'monto_pagado' => $monto,
+            'metodo_pago' => $equipo->metodo_pago ?: 'transferencia',
+            'pagado_at' => now(),
+        ]);
+
+        $this->notificarConfirmacionEquipo($equipo, $equipo->torneo);
+
+        return response()->json([
+            'message' => 'Pago de inscripción aprobado.',
+            'data' => $equipo->fresh(),
+        ]);
+    }
+
+    /**
+     * POST /api/torneos/equipos/{equipoId}/rechazar-pago
+     * Rechaza un comprobante de transferencia y vuelve el estado a pendiente.
+     */
+    public function rechazarPagoEquipo(Request $request, int $equipoId): JsonResponse
+    {
+        $validated = $request->validate([
+            'motivo' => 'nullable|string|max:255',
+        ]);
+
+        $equipo = EquipoTorneo::with('torneo')->findOrFail($equipoId);
+
+        $token = $equipo->token_inscripcion ?: (string) \Illuminate\Support\Str::uuid();
+        $equipo->update([
+            'estado_pago' => 'pendiente',
+            'comprobante_url' => null,
+            'pagado_at' => null,
+            'token_inscripcion' => $token,
+        ]);
+
+        $complejo = app('currentTenant');
+        $torneoNombre = $equipo->torneo?->nombre ?? 'Torneo';
+        $torneoSlug = $equipo->torneo?->slug ?? '';
+        $baseUrl = rtrim((string) ($request->header('Origin') ?: config('app.frontend_url', 'http://localhost:3000')), '/');
+        $urlReintento = $torneoSlug ? "{$baseUrl}/torneos/{$torneoSlug}?comprobante={$token}" : '';
+        $linkTexto = $urlReintento ? "\n\nSubí tu nuevo comprobante acá:\n{$urlReintento}" : '';
+        $motivoTexto = !empty($validated['motivo']) ? "\nMotivo: *{$validated['motivo']}*" : '';
+
+        if (!empty($equipo->contacto_telefono)) {
+            $tel = preg_replace('/\D+/', '', (string) $equipo->contacto_telefono);
+            if (strlen($tel) === 10) {
+                $tel = '549' . $tel;
+            }
+            $mensaje = "⚠️ *Comprobante rechazado* ⚠️\n\nHola *{$equipo->nombre}*, el comprobante que enviaste para *{$torneoNombre}* en *{$complejo->nombre}* no pudo ser aprobado.{$motivoTexto}{$linkTexto}";
+            try {
+                app(WhatsAppEvolutionService::class)->enviarMensajeTexto($tel, $mensaje);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("No se pudo enviar WhatsApp de rechazo de torneo: " . $e->getMessage());
+            }
+        }
+
+        if (!empty($equipo->contacto_email)) {
+            $motivoMail = !empty($validated['motivo']) ? "\nMotivo: {$validated['motivo']}" : '';
+            $textoMail = "Hola {$equipo->nombre},\n\n"
+                . "El comprobante que enviaste para {$torneoNombre} en {$complejo->nombre} no pudo ser aprobado.{$motivoMail}{$linkTexto}\n\n"
+                . "Saludos,\n{$complejo->nombre}";
+            try {
+                \Illuminate\Support\Facades\Mail::raw($textoMail, function ($message) use ($equipo, $torneoNombre, $complejo) {
+                    $message->to($equipo->contacto_email)
+                        ->subject("Comprobante rechazado: {$torneoNombre} - {$complejo->nombre}");
+                });
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("No se pudo enviar email de rechazo de torneo: " . $e->getMessage());
+            }
+        }
+
+        return response()->json([
+            'message' => 'Comprobante rechazado. El pago volvió a estado pendiente.',
+            'data' => $equipo->fresh(),
+        ]);
+    }
+
+    /**
+     * GET /api/torneos/inscripcion/{token}
+     * Recupera los datos de una inscripción por su token para reenviar comprobante.
+     */
+    public function obtenerInscripcionPorToken(string $token): JsonResponse
+    {
+        $equipo = EquipoTorneo::with('torneo')->where('token_inscripcion', $token)->firstOrFail();
+        $complejo = app('currentTenant');
+
+        return response()->json([
+            'data' => $equipo,
+            'datos_transferencia' => [
+                'banco_nombre' => $complejo->banco_nombre,
+                'banco_cbu' => $complejo->banco_cbu,
+                'banco_alias' => $complejo->banco_alias,
+                'banco_titular' => $complejo->banco_titular,
+                'monto' => (float) ($equipo->torneo?->precio_inscripcion ?? 0),
+            ],
         ]);
     }
 
@@ -487,5 +712,42 @@ class TorneoController extends Controller
             'message' => 'Partido programado y cancha bloqueada en la grilla.',
             'data' => $partidoActualizado,
         ]);
+    }
+
+    private function notificarConfirmacionEquipo(EquipoTorneo $equipo, ?Torneo $torneo): void
+    {
+        $complejo = app('currentTenant');
+        $torneoNombre = $torneo?->nombre ?? 'Torneo';
+        $fechaInicio = $torneo?->fecha_inicio ? \Carbon\Carbon::parse($torneo->fecha_inicio)->format('d/m/Y') : null;
+        $fechaWa = $fechaInicio ? "\n📅 Fecha de inicio: *{$fechaInicio}*" : '';
+        $fechaMail = $fechaInicio ? "\nFecha de inicio: {$fechaInicio}" : '';
+
+        if (!empty($equipo->contacto_telefono)) {
+            $tel = preg_replace('/\D+/', '', (string) $equipo->contacto_telefono);
+            if (strlen($tel) === 10) {
+                $tel = '549' . $tel;
+            }
+            $mensaje = "🏆 *¡INSCRIPCIÓN CONFIRMADA!* 🏆\n\n¡Hola *{$equipo->nombre}*! 🙌\n\nYa tenés tu lugar asegurado en *{$torneoNombre}* de *{$complejo->nombre}*.{$fechaWa}\n\n🔥 ¡A prepararse para dejar todo en la cancha! Cualquier novedad sobre horarios y cruces te vamos a estar avisando por acá. ¡Nos vemos pronto!";
+            try {
+                app(WhatsAppEvolutionService::class)->enviarMensajeTexto($tel, $mensaje);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("No se pudo enviar WhatsApp de confirmación de torneo: " . $e->getMessage());
+            }
+        }
+
+        if (!empty($equipo->contacto_email)) {
+            $textoMail = "¡Hola {$equipo->nombre}!\n\n"
+                . "Ya tenés tu lugar asegurado en {$torneoNombre} de {$complejo->nombre}.{$fechaMail}\n\n"
+                . "¡A prepararse para dejar todo en la cancha! Cualquier novedad sobre horarios y cruces te vamos a estar avisando.\n\n"
+                . "Saludos,\n{$complejo->nombre}";
+            try {
+                \Illuminate\Support\Facades\Mail::raw($textoMail, function ($message) use ($equipo, $torneoNombre, $complejo) {
+                    $message->to($equipo->contacto_email)
+                        ->subject("Inscripción confirmada: {$torneoNombre} - {$complejo->nombre}");
+                });
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("No se pudo enviar email de confirmación de torneo: " . $e->getMessage());
+            }
+        }
     }
 }

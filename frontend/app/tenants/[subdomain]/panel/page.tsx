@@ -449,6 +449,30 @@ export default function ClubAdminPanel() {
       : null);
 
   const [activeTab, setActiveTab] = useState<"canchas" | "resumen" | "caja" | "clientes" | "modulos" | "horarios" | "turnos-fijos" | "politicas" | "billeteras" | "config" | "facturacion" | "cobros" | "sitio-web" | "pos-buffet" | "partidos-abiertos" | "torneos">("canchas");
+  const [torneosEnRevisionCount, setTorneosEnRevisionCount] = useState(0);
+
+  useEffect(() => {
+    if (!subdomain) return;
+    const token = typeof window !== "undefined"
+      ? (localStorage.getItem("saas_token") || localStorage.getItem("token") || localStorage.getItem("auth_token"))
+      : null;
+    if (!token) return;
+    fetch("/api/torneos", {
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+        "X-Tenant-ID": String(subdomain),
+      },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        if (res?.data && Array.isArray(res.data)) {
+          const total = res.data.reduce((acc: number, t: { equipos_en_revision_count?: number }) => acc + (t.equipos_en_revision_count || 0), 0);
+          setTorneosEnRevisionCount(total);
+        }
+      })
+      .catch(() => {});
+  }, [subdomain, activeTab]);
   const [pendingTransfersCount, setPendingTransfersCount] = useState(0);
 
   useEffect(() => {
@@ -2747,6 +2771,11 @@ export default function ClubAdminPanel() {
           >
             <span>🏆</span>
             <span>Torneos</span>
+            {torneosEnRevisionCount > 0 && (
+              <span className="ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500 text-slate-950">
+                {torneosEnRevisionCount}
+              </span>
+            )}
           </button>
           <button
             onClick={() => setActiveTab("pos-buffet")}

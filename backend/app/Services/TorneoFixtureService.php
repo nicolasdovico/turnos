@@ -133,6 +133,157 @@ class TorneoFixtureService
     }
 
     /**
+     * Genera el fixture todos contra todos (round-robin) para el torneo.
+     */
+    public function generarTodosContraTodos(Torneo $torneo): array
+    {
+        $equipos = $torneo->equipos()
+            ->where('estado', 'confirmado')
+            ->orderByRaw('COALESCE(semilla, 999999) ASC')
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->all();
+
+        $numEquipos = count($equipos);
+        if ($numEquipos < 2) {
+            throw new DomainException('Se requieren al menos 2 equipos confirmados para generar el fixture.');
+        }
+
+        return DB::transaction(function () use ($torneo, $equipos, $numEquipos) {
+            $torneo->partidos()->delete();
+
+            if ($numEquipos % 2 !== 0) {
+                $equipos[] = null;
+                $numEquipos++;
+            }
+
+            $totalRondas = $numEquipos - 1;
+            $mitad = (int) ($numEquipos / 2);
+
+            for ($ronda = 1; $ronda <= $totalRondas; $ronda++) {
+                $pos = 1;
+                for ($i = 0; $i < $mitad; $i++) {
+                    $local = $equipos[$i];
+                    $visitante = $equipos[$numEquipos - 1 - $i];
+
+                    if ($local !== null && $visitante !== null) {
+                        PartidoTorneo::create([
+                            'complejo_id' => $torneo->complejo_id,
+                            'torneo_id' => $torneo->id,
+                            'fase' => "fecha_{$ronda}",
+                            'ronda' => $ronda,
+                            'posicion_llave' => $pos++,
+                            'equipo_local_id' => $local->id,
+                            'equipo_visitante_id' => $visitante->id,
+                            'estado' => 'pendiente',
+                        ]);
+                    }
+                }
+
+                // Rotar todos menos el primero
+                $ultimo = array_pop($equipos);
+                array_splice($equipos, 1, 0, [$ultimo]);
+            }
+
+            $torneo->update(['estado' => 'en_progreso']);
+
+            return [
+                'formato' => 'todos_contra_todos',
+                'total_rondas' => $totalRondas,
+                'total_partidos' => $torneo->partidos()->count(),
+                'rondas' => $this->obtenerEstructuraBracket($torneo),
+            ];
+        });
+    }
+
+    /**
+     * Genera fase de grupos (round-robin por grupo) para torneos grupos_playoffs.
+     */
+    public function generarGruposYPlayoffs(Torneo $torneo): array
+    {
+        $equipos = $torneo->equipos()
+            ->where('estado', 'confirmado')
+            ->orderByRaw('COALESCE(semilla, 999999) ASC')
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->all();
+
+        $numEquipos = count($equipos);
+        if ($numEquipos < 4) {
+            throw new DomainException('Se requieren al menos 4 equipos confirmados para generar fase de grupos y playoffs.');
+        }
+
+        return DB::transaction(function () use ($torneo, $equipos, $numEquipos) {
+            $torneo->partidos()->delete();
+
+            $numGrupos = max(2, (int) ceil($numEquipos / 4));
+            $grupos = array_fill(0, $numGrupos, []);
+
+            // Distribución serpentina en grupos
+            foreach ($equipos as $idx => $eq) {
+                $ronda = (int) floor($idx / $numGrupos);
+                $grupoIdx = ($ronda % 2 === 0) ? ($idx % $numGrupos) : ($numGrupos - 1 - ($idx % $numGrupos));
+                $grupos[$grupoIdx][] = $eq;
+            }
+
+            $letras = range('a', 'z');
+            $maxRondas = 0;
+
+            foreach ($grupos as $gIdx => $grupoEquipos) {
+                $n = count($grupoEquipos);
+                if ($n < 2) {
+                    continue;
+                }
+                if ($n % 2 !== 0) {
+                    $grupoEquipos[] = null;
+                    $n++;
+                }
+
+                $totalRondas = $n - 1;
+                if ($totalRondas > $maxRondas) {
+                    $maxRondas = $totalRondas;
+                }
+                $mitad = (int) ($n / 2);
+                $letra = $letras[$gIdx] ?? (string) ($gIdx + 1);
+
+                for ($ronda = 1; $ronda <= $totalRondas; $ronda++) {
+                    $pos = 1;
+                    for ($i = 0; $i < $mitad; $i++) {
+                        $local = $grupoEquipos[$i];
+                        $visitante = $grupoEquipos[$n - 1 - $i];
+
+                        if ($local !== null && $visitante !== null) {
+                            PartidoTorneo::create([
+                                'complejo_id' => $torneo->complejo_id,
+                                'torneo_id' => $torneo->id,
+                                'fase' => "grupo_{$letra}_fecha_{$ronda}",
+                                'ronda' => $ronda,
+                                'posicion_llave' => $pos++,
+                                'equipo_local_id' => $local->id,
+                                'equipo_visitante_id' => $visitante->id,
+                                'estado' => 'pendiente',
+                            ]);
+                        }
+                    }
+
+                    $ultimo = array_pop($grupoEquipos);
+                    array_splice($grupoEquipos, 1, 0, [$ultimo]);
+                }
+            }
+
+            $torneo->update(['estado' => 'en_progreso']);
+
+            return [
+                'formato' => 'grupos_playoffs',
+                'total_grupos' => $numGrupos,
+                'total_rondas' => $maxRondas,
+                'total_partidos' => $torneo->partidos()->count(),
+                'rondas' => $this->obtenerEstructuraBracket($torneo),
+            ];
+        });
+    }
+
+    /**
      * Registra el resultado de un partido y avanza al ganador a la siguiente ronda del fixture.
      */
     public function registrarResultadoPartido(PartidoTorneo $partido, array $datos): PartidoTorneo

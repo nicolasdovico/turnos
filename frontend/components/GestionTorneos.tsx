@@ -18,8 +18,9 @@ interface EquipoTorneo {
   jugadores?: Array<{ nombre: string; telefono?: string }>;
   contacto_telefono?: string;
   restricciones_horarias?: string;
-  estado_pago?: 'pendiente' | 'senado' | 'pagado';
+  estado_pago?: 'pendiente' | 'senado' | 'en_revision' | 'pagado';
   monto_pagado?: number;
+  comprobante_url?: string | null;
   puntos: number;
   partidos_jugados: number;
   partidos_ganados: number;
@@ -65,6 +66,7 @@ interface Torneo {
   premios?: string;
   estado: string;
   equipos_count?: number;
+  equipos_en_revision_count?: number;
   equipos?: EquipoTorneo[];
   partidos?: PartidoTorneo[];
 }
@@ -85,6 +87,7 @@ export default function GestionTorneos({ subdomain, token, canchas: initialCanch
   const [slotsDisponibles, setSlotsDisponibles] = useState<Array<{ hora_inicio: string; disponible: boolean; motivo?: string; es_fijo?: boolean }>>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [resPartidoId, setResPartidoId] = useState<number | null>(null);
+  const [resError, setResError] = useState<string>('');
   const [resForm, setResForm] = useState({ score_local: 0, score_visitante: 0 });
   const [setsForm, setSetsForm] = useState([
     { local: '', visitante: '' },
@@ -110,6 +113,7 @@ export default function GestionTorneos({ subdomain, token, canchas: initialCanch
     categoria: 'Libre',
     max_equipos: 8,
     precio_inscripcion: 0,
+    fecha_inicio: '',
     reglas: '',
     premios: '',
   });
@@ -243,6 +247,31 @@ export default function GestionTorneos({ subdomain, token, canchas: initialCanch
     }
   };
 
+  const handleAprobarPago = async (equipoId: number) => {
+    if (!selectedTorneo) return;
+    const res = await fetch(`/api/torneos/equipos/${equipoId}/aprobar-pago`, {
+      method: 'POST',
+      headers: headers(),
+      body: JSON.stringify({ monto_pagado: selectedTorneo.precio_inscripcion || 0 }),
+    });
+    if (res.ok) {
+      setFeedback({ type: 'ok', msg: 'Pago de inscripción aprobado.' });
+      handleSelectTorneo(selectedTorneo.id);
+    }
+  };
+
+  const handleRechazarPago = async (equipoId: number) => {
+    if (!selectedTorneo) return;
+    const res = await fetch(`/api/torneos/equipos/${equipoId}/rechazar-pago`, {
+      method: 'POST',
+      headers: headers(),
+    });
+    if (res.ok) {
+      setFeedback({ type: 'ok', msg: 'Comprobante rechazado.' });
+      handleSelectTorneo(selectedTorneo.id);
+    }
+  };
+
   const handleConfirmarBaja = async () => {
     if (!selectedTorneo || !bajaEquipo) return;
     setBajaError(null);
@@ -335,10 +364,14 @@ export default function GestionTorneos({ subdomain, token, canchas: initialCanch
     });
     if (res.ok) {
       setResPartidoId(null);
+      setResError('');
       setFeedback({ type: 'ok', msg: 'Resultado cargado exitosamente.' });
       handleSelectTorneo(selectedTorneo.id);
     } else {
-      setFeedback({ type: 'err', msg: 'No se pudo guardar el resultado.' });
+      const errData = await res.json().catch(() => ({}));
+      const msg = errData.message || 'No se pudo guardar el resultado.';
+      setResError(msg);
+      setFeedback({ type: 'err', msg });
     }
   };
 
@@ -374,6 +407,24 @@ export default function GestionTorneos({ subdomain, token, canchas: initialCanch
         <div className={`p-3 rounded-lg text-sm flex items-center gap-2 ${feedback.type === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'}`}>
           {feedback.type === 'ok' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
           <span>{feedback.msg}</span>
+        </div>
+      )}
+
+      {torneos.some((t) => (t.equipos_en_revision_count || 0) > 0) && (
+        <div className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span>
+            ⚠️ Tenés <strong>{torneos.reduce((acc, t) => acc + (t.equipos_en_revision_count || 0), 0)}</strong> inscripción(es) con comprobante pendiente de revisión.
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const pendiente = torneos.find((t) => (t.equipos_en_revision_count || 0) > 0);
+              if (pendiente) handleSelectTorneo(pendiente.id);
+            }}
+            className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold"
+          >
+            Revisar ahora
+          </button>
         </div>
       )}
 
@@ -454,6 +505,15 @@ export default function GestionTorneos({ subdomain, token, canchas: initialCanch
               />
             </label>
             <label className="block text-xs font-medium text-slate-600 space-y-1">
+              <span>Fecha de comienzo</span>
+              <input
+                type="date"
+                value={form.fecha_inicio}
+                onChange={(e) => setForm({ ...form, fecha_inicio: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 text-sm text-slate-900"
+              />
+            </label>
+            <label className="block text-xs font-medium text-slate-600 space-y-1">
               <span>Cupo máximo</span>
               <select
                 aria-label="Cupo máximo"
@@ -512,9 +572,16 @@ export default function GestionTorneos({ subdomain, token, canchas: initialCanch
           {torneos.map((t) => (
             <div key={t.id} className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col justify-between gap-3">
               <div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-800">{t.deporte} • {t.modalidad}</span>
-                  <span className="text-xs text-slate-500">{t.equipos_count ?? 0}/{t.max_equipos} inscriptos</span>
+                  <div className="flex items-center gap-1.5">
+                    {(t.equipos_en_revision_count || 0) > 0 && (
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                        {t.equipos_en_revision_count} por revisar
+                      </span>
+                    )}
+                    <span className="text-xs text-slate-500">{t.equipos_count ?? 0}/{t.max_equipos} inscriptos</span>
+                  </div>
                 </div>
                 <h4 className="font-bold text-slate-900 mt-2">{t.nombre}</h4>
                 <p className="text-xs text-slate-500 mt-1">Inscripción: ${t.precio_inscripcion}</p>
@@ -573,6 +640,7 @@ export default function GestionTorneos({ subdomain, token, canchas: initialCanch
               const cupoCompleto = inscriptosCount >= selectedTorneo.max_equipos;
               const yaTieneFixture = (selectedTorneo.partidos?.length ?? 0) > 0;
               return (
+                <>
                 <button
                   type="button"
                   disabled={!cupoCompleto || yaTieneFixture}
@@ -593,6 +661,16 @@ export default function GestionTorneos({ subdomain, token, canchas: initialCanch
                     ? 'Generar Fixture / Llaves'
                     : `Generar Fixture (${inscriptosCount}/${selectedTorneo.max_equipos})`}
                 </button>
+                {yaTieneFixture && !(selectedTorneo.partidos || []).some((p) => p.estado === 'finalizado') && (
+                  <button
+                    type="button"
+                    onClick={handleGenerarFixture}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold"
+                  >
+                    Regenerar
+                  </button>
+                )}
+                </>
               );
             })()}
           </div>
@@ -617,9 +695,13 @@ export default function GestionTorneos({ subdomain, token, canchas: initialCanch
               onChange={(e) => setInscripcion({ ...inscripcion, restricciones_horarias: e.target.value })}
               className="border rounded px-2.5 py-1.5 text-sm bg-white"
             />
-            <button type="submit" className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded bg-emerald-600 text-white text-sm font-medium">
+            <button
+              type="submit"
+              disabled={(selectedTorneo.equipos?.length ?? 0) >= selectedTorneo.max_equipos}
+              className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded bg-emerald-600 text-white text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+            >
               <Users className="w-4 h-4" />
-              Inscribir
+              {(selectedTorneo.equipos?.length ?? 0) >= selectedTorneo.max_equipos ? 'Cupo completo' : 'Inscribir'}
             </button>
           </form>
 
@@ -634,10 +716,44 @@ export default function GestionTorneos({ subdomain, token, canchas: initialCanch
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className={`text-xs px-2 py-0.5 rounded font-medium ${eq.estado_pago === 'pagado' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>
-                    {eq.estado_pago || 'pendiente'}
+                  <span className={`text-xs px-2 py-0.5 rounded font-medium ${
+                    eq.estado_pago === 'pagado'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : eq.estado_pago === 'en_revision'
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-slate-100 text-slate-700'
+                  }`}>
+                    {eq.estado_pago === 'en_revision' ? 'en revisión' : (eq.estado_pago || 'pendiente')}
                   </span>
-                  {eq.estado_pago !== 'pagado' && (
+                  {eq.comprobante_url && (
+                    <a
+                      href={eq.comprobante_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-sky-600 hover:underline font-medium"
+                    >
+                      Ver comprobante
+                    </a>
+                  )}
+                  {eq.estado_pago === 'en_revision' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleAprobarPago(eq.id)}
+                        className="px-2 py-1 rounded bg-emerald-600 text-white text-xs font-medium"
+                      >
+                        Aprobar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRechazarPago(eq.id)}
+                        className="px-2 py-1 rounded bg-amber-600 text-white text-xs font-medium"
+                      >
+                        Rechazar
+                      </button>
+                    </>
+                  )}
+                  {eq.estado_pago !== 'pagado' && eq.estado_pago !== 'en_revision' && (
                     <button
                       type="button"
                       onClick={() => handleMarcarPagado(eq.id)}
@@ -811,6 +927,12 @@ export default function GestionTorneos({ subdomain, token, canchas: initialCanch
 
                       {resPartidoId === p.id && (
                         <form onSubmit={(e) => handleGuardarResultado(e, p.id, false)} className="mt-2 p-2.5 bg-white rounded border border-slate-200 space-y-2">
+                          {resError && (
+                            <div className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-1.5">
+                              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                              <span>{resError}</span>
+                            </div>
+                          )}
                           {selectedTorneo.sistema_puntuacion === 'sets_games' ? (
                             <div className="space-y-1.5 text-xs">
                               <div className="text-[11px] font-medium text-slate-600">Games por Set (ej: 6-4, 6-3):</div>
@@ -904,7 +1026,8 @@ export default function GestionTorneos({ subdomain, token, canchas: initialCanch
                     </tr>
                   </thead>
                   <tbody>
-                    {[...selectedTorneo.equipos]
+                    {selectedTorneo.equipos
+                      .filter((eq) => eq.estado_pago !== 'en_revision')
                       .sort((a, b) => (b.puntos - a.puntos) || (b.diferencia_sets - a.diferencia_sets))
                       .map((eq) => (
                         <tr key={eq.id} className="border-b border-slate-100">

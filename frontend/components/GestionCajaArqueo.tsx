@@ -193,7 +193,7 @@ export default function GestionCajaArqueo({ subdomain, token }: GestionCajaArque
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800">
               <span className="text-[11px] text-slate-400 uppercase font-bold">
                 Turnos de Canchas
@@ -217,6 +217,18 @@ export default function GestionCajaArqueo({ subdomain, token }: GestionCajaArque
                 Efectivo: ${Number(cajaResumen?.total_ventas_efectivo || 0).toLocaleString()}
               </div>
             </div>
+
+            <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800">
+              <span className="text-[11px] text-slate-400 uppercase font-bold">
+                Inscripciones Torneos
+              </span>
+              <div className="text-xl font-black text-amber-400 mt-1">
+                ${Number(cajaResumen?.total_torneos_inscripciones || 0).toLocaleString()}
+              </div>
+              <div className="text-[10px] text-slate-500 mt-0.5">
+                Cobros de inscripción
+              </div>
+            </div>
           </div>
 
           <div className="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-500/20 flex items-center justify-between">
@@ -225,7 +237,7 @@ export default function GestionCajaArqueo({ subdomain, token }: GestionCajaArque
                 Ingresos Brutos del Día
               </div>
               <div className="text-xs text-slate-400">
-                Suma consolidada de canchas y mostrador
+                Suma consolidada de canchas, mostrador y torneos
               </div>
             </div>
             <div className="text-xl font-black text-emerald-400 font-mono">

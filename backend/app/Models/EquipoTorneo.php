@@ -38,6 +38,8 @@ class EquipoTorneo extends Model
         'monto_pagado',
         'metodo_pago',
         'comprobante_url',
+        'token_inscripcion',
+        'pagado_at',
     ];
 
     protected function casts(): array
@@ -60,6 +62,15 @@ class EquipoTorneo extends Model
     public function complejo(): BelongsTo
     {
         return $this->belongsTo(Complejo::class, 'complejo_id');
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (EquipoTorneo $equipo) {
+            if (empty($equipo->token_inscripcion)) {
+                $equipo->token_inscripcion = (string) \Illuminate\Support\Str::uuid();
+            }
+        });
     }
 
     public function torneo(): BelongsTo

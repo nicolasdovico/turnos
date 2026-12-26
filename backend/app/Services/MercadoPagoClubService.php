@@ -196,6 +196,43 @@ class MercadoPagoClubService
         return $response->json('init_point');
     }
 
+    public function crearPreferenciaTorneo(Complejo $complejo, \App\Models\EquipoTorneo $equipo, \App\Models\Torneo $torneo, float $montoACobrar, string $backUrlBase): ?string
+    {
+        $accessToken = $this->obtenerAccessTokenValido($complejo);
+        if (!$accessToken) {
+            return null;
+        }
+
+        $notificationUrl = url("/api/webhooks/mercadopago/club/{$complejo->uuid}");
+
+        $response = Http::withToken($accessToken)
+            ->post('https://api.mercadopago.com/checkout/preferences', [
+                'items' => [
+                    [
+                        'title' => "Inscripción Torneo {$torneo->nombre} - {$equipo->nombre} ({$complejo->nombre})",
+                        'quantity' => 1,
+                        'currency_id' => 'ARS',
+                        'unit_price' => round($montoACobrar, 2),
+                    ],
+                ],
+                'external_reference' => "torneo_equipo:{$equipo->id}:complejo:{$complejo->id}",
+                'notification_url' => $notificationUrl,
+                'back_urls' => [
+                    'success' => "{$backUrlBase}/torneos/{$torneo->slug}?mp_pago=success&equipo_id={$equipo->id}",
+                    'failure' => "{$backUrlBase}/torneos/{$torneo->slug}?mp_pago=failure&equipo_id={$equipo->id}",
+                    'pending' => "{$backUrlBase}/torneos/{$torneo->slug}?mp_pago=pending&equipo_id={$equipo->id}",
+                ],
+                'auto_return' => 'approved',
+            ]);
+
+        if (!$response->successful()) {
+            Log::warning("Error creando preferencia MP torneo para club {$complejo->id}: " . $response->body());
+            return null;
+        }
+
+        return $response->json('init_point');
+    }
+
     public function procesarWebhookClub(Complejo $complejo, string $paymentId): bool
     {
         $accessToken = $this->obtenerAccessTokenValido($complejo);
@@ -217,12 +254,67 @@ class MercadoPagoClubService
         }
 
         $extRef = (string) ($payment['external_reference'] ?? '');
+        $montoPagado = (float) ($payment['transaction_amount'] ?? 0);
+
+        if (preg_match('/^torneo_equipo:(\d+):complejo:(\d+)$/', $extRef, $tMatches)) {
+            $equipoId = (int) $tMatches[1];
+            \Illuminate\Support\Facades\DB::transaction(function () use ($complejo, $equipoId, $montoPagado) {
+                $equipo = \App\Models\EquipoTorneo::where('complejo_id', $complejo->id)
+                    ->where('id', $equipoId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$equipo) {
+                    return;
+                }
+
+                $equipo->update([
+                    'estado_pago' => 'pagado',
+                    'monto_pagado' => $montoPagado > 0 ? $montoPagado : $equipo->monto_pagado,
+                    'metodo_pago' => 'mercadopago',
+                    'pagado_at' => now(),
+                ]);
+
+                if (!empty($equipo->contacto_telefono)) {
+                    $tel = preg_replace('/\D+/', '', (string) $equipo->contacto_telefono);
+                    if (strlen($tel) === 10) {
+                        $tel = '549' . $tel;
+                    }
+                    $torneoNombre = $equipo->torneo?->nombre ?? 'Torneo';
+                    $fechaInicio = $equipo->torneo?->fecha_inicio ? \Carbon\Carbon::parse($equipo->torneo->fecha_inicio)->format('d/m/Y') : null;
+                    $fechaWa = $fechaInicio ? "\n📅 Fecha de inicio: *{$fechaInicio}*" : '';
+                    $mensaje = "🏆 *¡INSCRIPCIÓN CONFIRMADA!* 🏆\n\n¡Hola *{$equipo->nombre}*! 🙌\n\nTu pago por Mercado Pago fue aprobado y ya tenés tu lugar asegurado en *{$torneoNombre}* de *{$complejo->nombre}*.{$fechaWa}\n\n🔥 ¡A prepararse para dejar todo en la cancha! Cualquier novedad sobre horarios y cruces te vamos a estar avisando por acá. ¡Nos vemos pronto!";
+                    try {
+                        app(\App\Services\WhatsAppEvolutionService::class)->enviarMensajeTexto($tel, $mensaje);
+                    } catch (\Throwable $e) {
+                        Log::warning("No se pudo enviar WhatsApp de confirmación MP torneo: " . $e->getMessage());
+                    }
+                }
+                if (!empty($equipo->contacto_email)) {
+                    $torneoNombre = $equipo->torneo?->nombre ?? 'Torneo';
+                    $textoMail = "¡Hola {$equipo->nombre}!\n\n"
+                        . "Tu pago por Mercado Pago fue aprobado y ya tenés tu lugar asegurado en {$torneoNombre} de {$complejo->nombre}.\n\n"
+                        . "¡A prepararse para dejar todo en la cancha! Cualquier novedad sobre horarios y cruces te vamos a estar avisando.\n\n"
+                        . "Saludos,\n{$complejo->nombre}";
+                    try {
+                        \Illuminate\Support\Facades\Mail::raw($textoMail, function ($message) use ($equipo, $torneoNombre, $complejo) {
+                            $message->to($equipo->contacto_email)
+                                ->subject("Inscripción confirmada: {$torneoNombre} - {$complejo->nombre}");
+                        });
+                    } catch (\Throwable $e) {
+                        Log::warning("No se pudo enviar email de confirmación MP torneo: " . $e->getMessage());
+                    }
+                }
+            });
+
+            return true;
+        }
+
         if (!preg_match('/^turno:(\d+):complejo:(\d+)$/', $extRef, $matches)) {
             return false;
         }
 
         $turnoId = (int) $matches[1];
-        $montoPagado = (float) ($payment['transaction_amount'] ?? 0);
 
         \Illuminate\Support\Facades\DB::transaction(function () use ($complejo, $turnoId, $montoPagado) {
             $turno = \App\Models\Turno::where('complejo_id', $complejo->id)

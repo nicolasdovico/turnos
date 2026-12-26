@@ -161,7 +161,12 @@ Route::middleware('tenant.has_module:torneos')->group(function () {
     Route::get('/torneos/{id}', [\App\Http\Controllers\Api\TorneoController::class, 'show']);
     Route::put('/torneos/{id}', [\App\Http\Controllers\Api\TorneoController::class, 'update']);
     Route::post('/torneos/{id}/equipos', [\App\Http\Controllers\Api\TorneoController::class, 'inscribirEquipo']);
+    Route::post('/torneos/{id}/inscribirse-online', [\App\Http\Controllers\Api\TorneoController::class, 'inscribirseOnline']);
     Route::post('/torneos/equipos/{equipoId}/pago', [\App\Http\Controllers\Api\TorneoController::class, 'registrarPagoEquipo']);
+    Route::post('/torneos/equipos/{equipoId}/comprobante', [\App\Http\Controllers\Api\TorneoController::class, 'subirComprobanteEquipo']);
+    Route::post('/torneos/equipos/{equipoId}/aprobar-pago', [\App\Http\Controllers\Api\TorneoController::class, 'aprobarPagoEquipo']);
+    Route::post('/torneos/equipos/{equipoId}/rechazar-pago', [\App\Http\Controllers\Api\TorneoController::class, 'rechazarPagoEquipo']);
+    Route::get('/torneos/inscripcion/{token}', [\App\Http\Controllers\Api\TorneoController::class, 'obtenerInscripcionPorToken']);
     Route::post('/torneos/equipos/{equipoId}/baja', [\App\Http\Controllers\Api\TorneoController::class, 'darDeBajaEquipo']);
     Route::post('/torneos/{id}/generar-fixture', [\App\Http\Controllers\Api\TorneoController::class, 'generarFixture']);
     Route::get('/torneos/{id}/bracket', [\App\Http\Controllers\Api\TorneoController::class, 'getBracket']);

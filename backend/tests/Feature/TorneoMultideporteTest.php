@@ -138,4 +138,117 @@ class TorneoMultideporteTest extends TestCase
 
         $this->assertDatabaseHas('equipos_torneo', ['id' => $eq1]);
     }
+
+    public function test_pago_inscripcion_torneo_impacta_en_caja_diaria_y_arqueo(): void
+    {
+        [$complejo, $user] = $this->setupTenantWithTorneos();
+        Sanctum::actingAs($user);
+        app()->instance('currentTenant', $complejo);
+
+        $cajaService = app(\App\Services\CajaService::class);
+        $sesion = $cajaService->abrirCaja($user->id, 1000.00);
+
+        $torneoRes = $this->withHeaders(['X-Tenant-ID' => $complejo->subdominio])
+            ->postJson('/api/torneos', [
+                'nombre' => 'Torneo Caja Test',
+                'formato' => 'eliminacion_directa',
+                'max_equipos' => 4,
+                'fecha_inicio' => '2026-12-26',
+                'precio_inscripcion' => 8000,
+            ]);
+        $torneoRes->assertStatus(201);
+        $torneoId = $torneoRes->json('data.id');
+
+        $eqRes = $this->withHeaders(['X-Tenant-ID' => $complejo->subdominio])
+            ->postJson("/api/torneos/{$torneoId}/equipos", ['nombre' => 'Equipo Caja']);
+        $eqRes->assertStatus(201);
+        $eqId = $eqRes->json('data.id');
+
+        $pagoRes = $this->withHeaders(['X-Tenant-ID' => $complejo->subdominio])
+            ->postJson("/api/torneos/equipos/{$eqId}/pago", [
+                'estado_pago' => 'pagado',
+                'monto_pagado' => 8000,
+                'metodo_pago' => 'efectivo',
+            ]);
+        $pagoRes->assertStatus(200);
+        $this->assertNotNull($pagoRes->json('data.pagado_at'));
+
+        $resumen = $cajaService->obtenerResumenDiario();
+        $this->assertEquals(8000.00, $resumen['total_torneos_inscripciones']);
+        $this->assertEquals(8000.00, $resumen['total_ingresos_brutos']);
+
+        $cierre = $cajaService->cerrarCaja($sesion->id, 9000.00);
+        $this->assertEquals(8000.00, (float) $cierre->total_ingresos_torneos);
+        $this->assertEquals(9000.00, (float) $cierre->total_esperado_efectivo);
+        $this->assertEquals(0.00, (float) $cierre->diferencia);
+    }
+
+    public function test_inscripcion_online_transferencia_comprobante_y_aprobacion(): void
+    {
+        [$complejo, $user] = $this->setupTenantWithTorneos();
+        $complejo->update([
+            'banco_nombre' => 'Banco Nación',
+            'banco_cbu' => '0110000000000000000001',
+            'banco_alias' => 'CLUB.MULTI.TEST',
+            'banco_titular' => 'Club Multi SA',
+            'transferencia_activa' => true,
+        ]);
+
+        Sanctum::actingAs($user);
+        app()->instance('currentTenant', $complejo);
+
+        $torneoRes = $this->withHeaders(['X-Tenant-ID' => $complejo->subdominio])
+            ->postJson('/api/torneos', [
+                'nombre' => 'Torneo Online B2C',
+                'formato' => 'eliminacion_directa',
+                'max_equipos' => 8,
+                'fecha_inicio' => '2026-12-27',
+                'precio_inscripcion' => 12000,
+            ]);
+        $torneoRes->assertStatus(201);
+        $torneoId = $torneoRes->json('data.id');
+
+        // 1. Inscripción online por transferencia
+        $inscRes = $this->withHeaders(['X-Tenant-ID' => $complejo->subdominio])
+            ->postJson("/api/torneos/{$torneoId}/inscribirse-online", [
+                'nombre' => 'Pareja Online',
+                'metodo_pago' => 'transferencia',
+                'contacto_email' => 'pareja@test.com',
+            ]);
+        $inscRes->assertStatus(201)
+            ->assertJsonPath('data.estado_pago', 'pendiente')
+            ->assertJsonPath('datos_transferencia.banco_alias', 'CLUB.MULTI.TEST');
+
+        $eqId = $inscRes->json('data.id');
+
+        // 2. Subir comprobante
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $file = \Illuminate\Http\UploadedFile::fake()->image('comprobante.jpg');
+        $compRes = $this->withHeaders(['X-Tenant-ID' => $complejo->subdominio])
+            ->postJson("/api/torneos/equipos/{$eqId}/comprobante", [
+                'comprobante' => $file,
+            ]);
+        $compRes->assertStatus(200)
+            ->assertJsonPath('data.estado_pago', 'en_revision');
+        $this->assertNotNull($compRes->json('data.comprobante_url'));
+
+        // 3. Rechazar comprobante
+        $rechRes = $this->withHeaders(['X-Tenant-ID' => $complejo->subdominio])
+            ->postJson("/api/torneos/equipos/{$eqId}/rechazar-pago");
+        $rechRes->assertStatus(200)
+            ->assertJsonPath('data.estado_pago', 'pendiente')
+            ->assertJsonPath('data.comprobante_url', null);
+
+        // 4. Aprobar pago e impactar en CajaService
+        $aprRes = $this->withHeaders(['X-Tenant-ID' => $complejo->subdominio])
+            ->postJson("/api/torneos/equipos/{$eqId}/aprobar-pago", [
+                'monto_pagado' => 12000,
+            ]);
+        $aprRes->assertStatus(200)
+            ->assertJsonPath('data.estado_pago', 'pagado');
+        $this->assertNotNull($aprRes->json('data.pagado_at'));
+
+        $resumen = app(\App\Services\CajaService::class)->obtenerResumenDiario();
+        $this->assertEquals(12000.00, $resumen['total_torneos_inscripciones']);
+    }
 }

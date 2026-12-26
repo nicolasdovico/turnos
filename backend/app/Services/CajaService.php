@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CajaSesion;
+use App\Models\EquipoTorneo;
 use App\Models\Turno;
 use App\Models\Venta;
 use Carbon\Carbon;
@@ -81,7 +82,20 @@ class CajaService
                     return (float) ($t->monto_pagado > 0 ? $t->monto_pagado : ($t->estado_pago === 'pagado' ? $t->precio : 0.00));
                 });
 
-            $totalEsperadoEfectivo = round((float) $sesion->monto_apertura + $totalVentasEfectivo, 2);
+            $totalIngresosTorneos = (float) EquipoTorneo::whereNotNull('pagado_at')
+                ->where('pagado_at', '>=', $sesion->fecha_apertura)
+                ->where('pagado_at', '<=', $ahora)
+                ->where('monto_pagado', '>', 0)
+                ->sum('monto_pagado');
+
+            $totalTorneosEfectivo = (float) EquipoTorneo::whereNotNull('pagado_at')
+                ->where('pagado_at', '>=', $sesion->fecha_apertura)
+                ->where('pagado_at', '<=', $ahora)
+                ->where('monto_pagado', '>', 0)
+                ->whereRaw("LOWER(COALESCE(metodo_pago, '')) = 'efectivo'")
+                ->sum('monto_pagado');
+
+            $totalEsperadoEfectivo = round((float) $sesion->monto_apertura + $totalVentasEfectivo + $totalTorneosEfectivo, 2);
             $diferencia = round($montoCierreDeclarado - $totalEsperadoEfectivo, 2);
 
             $sesion->update([
@@ -90,6 +104,7 @@ class CajaService
                 'total_ventas_efectivo' => $totalVentasEfectivo,
                 'total_ventas_digitales' => $totalVentasDigitales,
                 'total_ingresos_turnos' => $totalIngresosTurnos,
+                'total_ingresos_torneos' => $totalIngresosTorneos,
                 'total_esperado_efectivo' => $totalEsperadoEfectivo,
                 'diferencia' => $diferencia,
                 'notas_cierre' => $notas,
@@ -143,17 +158,23 @@ class CajaService
                 return (float) ($t->monto_pagado > 0 ? $t->monto_pagado : ($t->estado_pago === 'pagado' ? $t->precio : 0.00));
             });
 
+        $totalTorneos = (float) EquipoTorneo::whereNotNull('pagado_at')
+            ->whereBetween('pagado_at', [$fechaInicio, $fechaFin])
+            ->where('monto_pagado', '>', 0)
+            ->sum('monto_pagado');
+
         $totalAperturas = (float) $sesiones->sum('monto_apertura');
         $totalDeclarado = (float) $sesiones->where('estado', 'cerrada')->sum('monto_cierre_declarado');
         $totalDiferencias = (float) $sesiones->where('estado', 'cerrada')->sum('diferencia');
 
         return [
             'fecha' => $fechaCarbon->format('Y-m-d'),
-            'total_ingresos_brutos' => round($totalVentasEfectivo + $totalVentasDigitales + $totalTurnos, 2),
+            'total_ingresos_brutos' => round($totalVentasEfectivo + $totalVentasDigitales + $totalTurnos + $totalTorneos, 2),
             'total_ventas_pos' => round($totalVentasEfectivo + $totalVentasDigitales, 2),
             'total_ventas_efectivo' => round($totalVentasEfectivo, 2),
             'total_ventas_digitales' => round($totalVentasDigitales, 2),
             'total_turnos_reservados' => round($totalTurnos, 2),
+            'total_torneos_inscripciones' => round($totalTorneos, 2),
             'total_aperturas' => round($totalAperturas, 2),
             'total_declarado_cierre' => round($totalDeclarado, 2),
             'total_diferencia_neta' => round($totalDiferencias, 2),
