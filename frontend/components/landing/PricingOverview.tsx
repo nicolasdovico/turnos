@@ -46,6 +46,7 @@ const DEFAULT_PLANS = [
       "Punto de Venta (POS) & Control de Buffet",
       "Arqueo Ciego y Control de Caja Diaria",
       "Partidos Abiertos & Split Payment (Pago Fraccionado)",
+      "Cobros Online B2C Propios (Mercado Pago OAuth & Transferencias)",
       "Tarifas Estacionales de Iluminación",
     ],
     isPopular: true,
@@ -60,6 +61,7 @@ const DEFAULT_PLANS = [
     desc: "Tecnología de punta integral para complejos deportivos y clubes de mayor escala operativa.",
     features: [
       "Todo lo incluido en el Plan Plata",
+      "Torneos Multideporte, Fixtures & Portal Público",
       "Mayor cupo de canchas base incluidas",
       "Comisión bonificada en reservas marketplace (3%)",
       "Subida Segura a Cloudflare R2 / AWS S3",
