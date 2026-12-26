@@ -28,6 +28,7 @@ export default async function TorneoPublicoPage({ params }: Props) {
     deporte: string;
     modalidad: string;
     formato: string;
+    estado?: string;
     categoria?: string;
     fecha_inicio?: string;
     fecha_fin?: string;
