@@ -12,6 +12,7 @@ interface PlanItem {
   canchas_incluidas?: number;
   precio_cancha_adicional?: number | string;
   comision_marketplace?: number | string;
+  modulos?: Array<{ id: number; nombre: string; slug: string }>;
 }
 
 const DEFAULT_PLANS = [
@@ -100,12 +101,18 @@ export default function PricingOverview() {
     const canchasNum = Number(dbPlan.canchas_incluidas) || (defaultPlan.slug === "bronce" ? 2 : defaultPlan.slug === "plata" ? 4 : 6);
     const extraNum = Number(dbPlan.precio_cancha_adicional) || (defaultPlan.slug === "bronce" ? 8 : defaultPlan.slug === "plata" ? 10 : 12);
 
+    const dbFeatures =
+      Array.isArray(dbPlan.modulos) && dbPlan.modulos.length > 0
+        ? dbPlan.modulos.map((m) => m.nombre)
+        : defaultPlan.features;
+
     return {
       ...defaultPlan,
       nombre: dbPlan.nombre || defaultPlan.nombre,
       precio: `$${precioNum}`,
       canchasBase: canchasNum,
       precioExtra: extraNum,
+      features: dbFeatures,
     };
   });
 

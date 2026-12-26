@@ -85,7 +85,28 @@ export default function PlanesPage() {
     { name: "Límite máximo de canchas", bronce: "Ilimitadas (escalable)", plata: "Ilimitadas (escalable)", oro: "Ilimitadas (escalable)" },
   ];
 
-  const featuresComparison = [
+  const dynamicFeatures = (() => {
+    const broncePlan = planes.find((p) => p.slug === "bronce");
+    const plataPlan = planes.find((p) => p.slug === "plata");
+    const oroPlan = planes.find((p) => p.slug === "oro");
+    const allModulosMap = new Map<string, string>();
+    [broncePlan, plataPlan, oroPlan].forEach((p) => {
+      (p?.modulos || []).forEach((m) => {
+        if (!allModulosMap.has(m.slug)) {
+          allModulosMap.set(m.slug, m.nombre);
+        }
+      });
+    });
+    if (allModulosMap.size === 0) return null;
+    return Array.from(allModulosMap.entries()).map(([slug, name]) => ({
+      name,
+      bronce: Boolean(broncePlan?.modulos?.some((m) => m.slug === slug)),
+      plata: Boolean(plataPlan?.modulos?.some((m) => m.slug === slug)),
+      oro: Boolean(oroPlan?.modulos?.some((m) => m.slug === slug)),
+    }));
+  })();
+
+  const featuresComparison = dynamicFeatures || [
     { name: "Motor de Reservas y Grilla Horaria", bronce: true, plata: true, oro: true },
     { name: "Subdominio y CMS Web Multitenant", bronce: true, plata: true, oro: true },
     { name: "Bloqueos Atómicos Anti Doble Reserva (Redis)", bronce: true, plata: true, oro: true },
