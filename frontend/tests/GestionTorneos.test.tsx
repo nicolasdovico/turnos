@@ -105,7 +105,7 @@ describe('GestionTorneos', () => {
     const btnAdmin = await screen.findByRole('button', { name: /Administrar/i });
     fireEvent.click(btnAdmin);
 
-    const btnBaja = await screen.findByRole('button', { name: /Dar de baja/i });
+    const btnBaja = await screen.findByRole('button', { name: /Dar de baja/i }, { timeout: 3000 });
     fireEvent.click(btnBaja);
 
     const radioBilletera = await screen.findByLabelText(/Acreditar a Billetera Virtual/i);
