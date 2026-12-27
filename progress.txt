@@ -4357,3 +4357,23 @@ Tarea: Módulo Integral de Torneos Multideporte, Fixtures, Draw Visual, Cobros, 
   * Backend: `TorneoModuleTest` + `TorneoMultideporteTest` 4/4 en verde (31 aserciones).
   * Frontend: `GestionTorneos.test.tsx` 2/2 en verde en Vitest.
 ==============================================================================================================================
+
+
+==============================================================================================================================
+
+Fecha: 2026-12-26
+Tarea: Torneos (Cobros B2C, Impacto en Caja, Fixtures Round-Robin/Grupos, Notificaciones) & Unificación de Planes
+- Cambios Implementados:
+  1. Backend (Laravel 11):
+     * Migraciones `2026_12_26_000001_add_torneos_to_caja_and_pagado_at_to_equipos.php` (`pagado_at` en `equipos_torneo`, `total_ingresos_torneos` en `cajas_sesiones`) y `2026_12_26_000002_add_token_inscripcion_to_equipos_torneo_table.php` (`token_inscripcion` UUID).
+     * `CajaService.php`: cómputo de inscripciones de torneos en `obtenerResumenDiario` (`total_torneos_inscripciones`) y `cerrarCaja` (`total_ingresos_torneos` y efectivo esperado).
+     * `MercadoPagoClubService.php`: `crearPreferenciaTorneo` y soporte de `torneo_equipo:...` en `procesarWebhookClub` con aviso WhatsApp y Email.
+     * `TorneoController.php` & `routes/api.php`: `inscribirseOnline`, `subirComprobanteEquipo`, `aprobarPagoEquipo`, `rechazarPagoEquipo` (con link `?comprobante={token}`), `obtenerInscripcionPorToken`, `equipos_en_revision_count` en `index`, y `notificarConfirmacionEquipo` (WhatsApp + Email con `fecha_inicio`) en inscripción presencial y online.
+     * `TorneoFixtureService.php`: implementación de `generarTodosContraTodos` (round-robin) y `generarGruposYPlayoffs` (fase de grupos serpentina).
+  2. Frontend (Next.js 14):
+     * `GestionCajaArqueo.tsx`: tarjeta `Inscripciones Torneos` en el resumen diario.
+     * `TorneoInscripcionOnline.tsx` y `torneos/[slug]/page.tsx`: inscripción online pública, ocultando Mercado Pago si `mp_activo` es falso, apertura automática con `?comprobante={token}` y filtro `estado_pago !== 'en_revision'` en tabla pública.
+     * `GestionTorneos.tsx` y `panel/page.tsx`: bandeja de aprobación/rechazo de comprobantes, badge de pendientes en solapa `🏆 Torneos`, campo `fecha_inicio`, botón `Regenerar` fixture, deshabilitado de `Inscribir` al completar cupo y aviso inline estilizado en errores de resultado.
+     * `PricingOverview.tsx` y `planes/page.tsx`: unificación dinámica de módulos desde `/api/planes` en home y `/planes`.
+     * `npx tsc --noEmit` en 0 errores y ajustes en `middleware.test.ts`, `SplitPagoCheckout.test.tsx`, `GrillaHoraria.test.tsx` y `GestionTorneos.test.tsx`.
+==============================================================================================================================
